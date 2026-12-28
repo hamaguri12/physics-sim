@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chargeMaterial, neutralMaterial } from './charge-look.js';
 
 // ── ナトリウム原子モデル（Bohr 模型風）──────────────────────────────────
 // createSodiumAtomModel({ position, animateElectrons, autoRotate })
@@ -71,9 +72,10 @@ export function createSodiumAtomModel({ position = [0, 0, 0], animateElectrons =
   root.position.set(...position);
 
   // ── マテリアル ──────────────────────────────────────────────────────
-  const protonMat  = new THREE.MeshPhongMaterial({ color: 0xe63946, specular: 0x553333, shininess: 35 });
-  const neutronMat = new THREE.MeshPhongMaterial({ color: 0x2a4fb0, specular: 0x334466, shininess: 30 });
-  const electronMat = new THREE.MeshPhongMaterial({ color: 0x7fd47a, specular: 0x446644, shininess: 45 });
+  // 陽子（＋）・電子（−）は静電気の家族と同じ明るい見た目、中性子は灰（charge-look.js。2026-09-30：前は濃い赤・濃い青・緑の、光で暗く出る材質だった）
+  const protonMat   = chargeMaterial('proton');
+  const neutronMat  = neutralMaterial();
+  const electronMat = chargeMaterial('electron');
   const orbitMat   = new THREE.LineBasicMaterial({ color: 0xbfc3c8, transparent: true, opacity: 0.85 });
 
   // ── 原子核 ─────────────────────────────────────────────────────────

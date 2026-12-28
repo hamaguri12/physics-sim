@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,19 +62,24 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 教科書の 4 つの節を 3 つのシミュにまとめて、1 つのシミュに 1 枚のカードにした（2026-10-29 本人「1.① 2.① 3.①」：「光の粒子性」「Ｘ線」→ 光の粒子性とＸ線。
+         まとめたわけは dev\notes\atomic\00_overview_design.md。前は 4 枚の準備中のカード。丸は本人の微調整が済むまで残す。説明の字は、作り終えたら中身の場面に合わせて直す。
+         10-31 に光の粒子性とＸ線からＸ線の発生の場面を消したので（本人「…「X線の発生」シミュレーションは消してください。」：板の塊 402）、説明から外した -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/atomic-electron.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/atomic-electron.html"> に戻し、desc を「電子の比電荷（電場と磁場の管）・電気素量（油滴の実験）」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">電子</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">光の粒子性</div>
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/photon-xray.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/photon-xray.html"> に戻し、desc を「光電効果（光の振動数と強さ・阻止電圧）・光子のエネルギー・ブラッグの条件・コンプトン効果」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
+      <div class="title">光の粒子性とＸ線</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">Ｘ線</div>
-      <div class="desc">準備中</div>
-    </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/matter-wave.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/matter-wave.html"> に戻し、desc を「物質波（ド・ブロイ波長）・電子線の回折（加速電圧と輪の大きさ）・不確定性原理」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">粒子の波動性</div>
       <div class="desc">準備中</div>
     </a>

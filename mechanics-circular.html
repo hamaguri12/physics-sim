@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -66,12 +73,19 @@
     <!-- 単振動は準備中にしてある（2026-09-14）。中身は units/simple-harmonic-motion.html にそのまま残っている。
          元に戻すときは、この下の 1 行を
          <a class="card" href="units/simple-harmonic-motion.html">
-         に戻し、desc を「単振動のシミュレーション」に戻すだけ -->
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+         に戻し、desc を「単振動のシミュレーション」に戻すだけ
+         2026-10-26：単振動は 0 から作る新しいページ units/harmonic-oscillation.html につないだ（本人「…単振動と万有引力についてはそちらで全て０から作ってください。…」。
+         前のページ units/simple-harmonic-motion.html は触らずに残してある）。丸は本人の微調整が済むまで残す -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/harmonic-oscillation.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/harmonic-oscillation.html"> に戻し、desc を「円運動と単振動（変位・速度・加速度）・ばね振り子（水平・鉛直）・単振り子」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">単振動</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 2026-10-26：万有引力は 0 から作る新しいページにつないだ（重力マップ units/gravity-map.html は落体の寄り道のまま触らない）。丸は本人の微調整が済むまで残す -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/universal-gravitation.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/universal-gravitation.html"> に戻し、desc を「ケプラーの法則（だ円軌道・面積速度一定）・万有引力の法則・宇宙速度と万有引力による位置エネルギー」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">万有引力</div>
       <div class="desc">準備中</div>
     </a>

@@ -331,7 +331,225 @@
     <button class="btn" id="btnAutoSim">▶ アニメーション解説</button>
     <button class="btn" id="btnGravityMap">🌍 重力マップ</button>
     <button class="btn" id="btnSplitView">⊡ 2画面表示</button>
+    <!-- 押すと、ブラウザのタブ・アドレスの帯とタスクバーを隠して、シミュだけを画面いっぱいに出す。いちばん右に寄せる（2026-10-16 本人「…シミュレーションだけの全画面にできる機能が欲しいです。」） -->
+    <!-- LASER:BTN 上バーの「レーザー」：押すかキー L で、カーソルを光る赤い点（動かすと短い光の尾が残る）に切りかえる。全画面のすぐ左（2026-10-18 本人「光の尾が付くタイプで実装してください。」。正典は dev\laser\laser_btn.html） -->
+    <button class="btn" id="btnLaser" type="button" style="margin-left:auto;order:98;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="#e5322d" stroke-opacity=".45" stroke-width="1.6"/><circle cx="8" cy="8" r="3.2" fill="#e5322d"/></svg><span>レーザー</span></button>
+    <button class="btn" id="btnFullscreen" type="button" style="margin-left:auto;order:99;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="ブラウザのタブやタスクバーを隠して、シミュレーションだけを画面いっぱいに出します（Esc キーでも戻せます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg><span>全画面</span></button>
   </div>
+  <script>
+    // 上バーの「全画面」の動き。iframe の中（落体の 2 画面など）と、全画面にできない所では、ボタンを出さない
+    // 全画面のあいだは字を「全画面を終了」に変える。Esc キーやほかのページへ移ってブラウザが全画面を終えたときも、字を戻す
+    (function () {
+      var b = document.getElementById('btnFullscreen');
+      if (!b) return;
+      var de = document.documentElement;
+      var can = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+      if (window.self !== window.top || !can || !(de.requestFullscreen || de.webkitRequestFullscreen)) { b.style.display = 'none'; return; }
+      var isOn = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+      var ICON_ON = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>';
+      var ICON_OFF = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.5v4h-4M10.5 1.5v4h4M14.5 10.5h-4v4M1.5 10.5h4v4"/></svg>';
+      var sync = function () {
+        var on = isOn();
+        b.innerHTML = (on ? ICON_OFF : ICON_ON) + '<span>' + (on ? '全画面を終了' : '全画面') + '</span>';
+        b.title = on ? 'もとの画面（ブラウザのタブやタスクバーが見える画面）に戻します' : 'ブラウザのタブやタスクバーを隠して、シミュレーションだけを画面いっぱいに出します（Esc キーでも戻せます）';
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      };
+      b.addEventListener('click', function () {
+        var p = null;
+        try {
+          if (isOn()) p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+          else p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+        } catch (e) { p = null; }
+        if (p && p.catch) p.catch(function () {});   // ブラウザが断ったとき（押していないなど）は何もしない
+        b.blur();   // 押したあとの Space・Enter で、もう一度押したことにならないように
+      });
+      document.addEventListener('fullscreenchange', sync);
+      document.addEventListener('webkitfullscreenchange', sync);
+      sync();
+    })();
+  </script>
+<!-- LASER:START 上バーの「レーザー」の見た目と動き（正典は dev\laser\laser_part.html。2026-10-18 本人「光の尾が付くタイプで実装してください。」） -->
+<style>
+  /* レーザーのあいだは、ページのどこでもふつうのカーソルを隠す（光る点が代わり） */
+  html.laser-on, html.laser-on *{cursor:none !important}
+  /* レーザーのボタンを右へ寄せ（margin-left:auto）、全画面のボタンはそのすぐ右に並べる。
+     ヘルプのあるページでは「？ 使い方」がふたつのあいだに差しこまれる（見た目の並びは order で左へ行く）ので、すぐ後ろ（+）ではなく、あとにある（~）全画面に当てる */
+  #btnLaser ~ #btnFullscreen{margin-left:0 !important}
+</style>
+<script>
+  // 上バーの「レーザー」の動き。押すかキー L（Ctrl などと一緒のときと、字を打つ欄の中では効かない）で、光る赤い点と、動かすと短く残る光の尾を出す・消す。
+  // 点と尾は、画面いっぱいの透明な画用紙（押した物は下の物へ通す）に描くので、押す・引きずるはそのまま効く。
+  // iframe の中（落体の 2 画面・重力マップ）では、ボタンを出さずに、指の位置とキーを親へ送り、親が続けて描く（親から出す・消すを受けとって、ふつうのカーソルを隠す）
+  (function () {
+    var NS = 'physLaser';
+    // 見た目の数（CSS の px と、尾が消えるまでの ms。点は映した画面でも目立つ大きさ）。
+    // 尾は、残る時間（TRAIL_MS）と長さの上限（TRAIL_LEN：素早く動かしても伸びないように）の両方で短くする（2026-10-18 本人「尾がちょっと長いです。短くしてください」。前は 320 ms で、長さの上限は無かった）
+    var CORE_R = 8, GLOW_R = 24, TRAIL_W = 14, TRAIL_MS = 200, TRAIL_LEN = 160;
+    var TYPING = { text: 1, search: 1, email: 1, password: 1, url: 1, tel: 1, number: 1 };
+    var inFrame = window.self !== window.top;
+    var de = document.documentElement, btn = document.getElementById('btnLaser');
+    var on = false, last = null, cur = null, pts = [], srcWin = null;
+    var cv = null, ctx = null, W = 0, H = 0, raf = 0, holdNow = 0;
+    function post(win, m) { try { win.postMessage(m, '*'); } catch (e) {} }
+    function allFrames() { return document.getElementsByTagName('iframe'); }
+    function frameOf(win) { var f = allFrames(); for (var i = 0; i < f.length; i++) if (f[i].contentWindow === win) return f[i]; return null; }
+    function broadcast() { var f = allFrames(); for (var i = 0; i < f.length; i++) if (f[i].contentWindow) post(f[i].contentWindow, { ns: NS, k: 'state', on: on }); }
+    // 画用紙の大きさは、窓の大きさと画面の拡大率から決める（画用紙の属性を読んで決めない：CLAUDE.md §8-19）
+    function size() {
+      if (!cv) return;
+      var dpr = Math.min(3, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      kick();
+    }
+    function ensureCanvas() {
+      if (cv) return;
+      cv = document.createElement('canvas');
+      cv.id = 'laserCanvas';
+      cv.setAttribute('aria-hidden', 'true');
+      cv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000';
+      document.body.appendChild(cv);
+      ctx = cv.getContext('2d');
+      size();
+    }
+    // 尾：古い点ほど細くした帯（点の並びの左右に幅を取った多角形）を、古い端から新しい端へ濃くなる赤で塗る。点：まわりの光・赤い芯・白っぽい中心
+    function draw() {
+      raf = 0;
+      if (inFrame || !on || !ctx) return;
+      var now = holdNow || performance.now();
+      while (pts.length && now - pts[0].t > TRAIL_MS) pts.shift();
+      // いちばん新しい点からの道のり。TRAIL_LEN より先の点は捨てる
+      var dist = [], acc = 0;
+      for (var m = pts.length - 1; m >= 0; m--) {
+        if (m < pts.length - 1) acc += Math.hypot(pts[m + 1].x - pts[m].x, pts[m + 1].y - pts[m].y);
+        dist[m] = acc;
+      }
+      var cut = 0;
+      while (cut < pts.length - 1 && dist[cut] > TRAIL_LEN) cut++;
+      if (cut) { pts.splice(0, cut); dist.splice(0, cut); }
+      ctx.clearRect(0, 0, W, H);
+      var n = pts.length;
+      if (n >= 2) {
+        var L = [], R = [];
+        for (var i = 0; i < n; i++) {
+          var p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+          var tx = b.x - a.x, ty = b.y - a.y, tl = Math.hypot(tx, ty) || 1;
+          // 古い点ほど・新しい点から遠い点ほど細くする（時間と長さの、細くなるほうに合わせる）
+          var f = Math.max(0, Math.min(1 - (now - p.t) / TRAIL_MS, 1 - dist[i] / TRAIL_LEN)), w = TRAIL_W * (0.15 + 0.85 * f) / 2;
+          L.push(p.x - ty / tl * w, p.y + tx / tl * w);
+          R.push(p.x + ty / tl * w, p.y - tx / tl * w);
+        }
+        var p0 = pts[0], pn = pts[n - 1];
+        var g = ctx.createLinearGradient(p0.x, p0.y, pn.x, pn.y);
+        g.addColorStop(0, 'rgba(255,40,40,0)');
+        g.addColorStop(1, 'rgba(255,40,40,0.6)');
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,30,30,0.8)'; ctx.shadowBlur = 8;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(L[0], L[1]);
+        for (var j = 2; j < L.length; j += 2) ctx.lineTo(L[j], L[j + 1]);
+        for (var k = R.length - 2; k >= 0; k -= 2) ctx.lineTo(R[k], R[k + 1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      if (cur) {
+        var gl = ctx.createRadialGradient(cur.x, cur.y, 0, cur.x, cur.y, GLOW_R);
+        gl.addColorStop(0, 'rgba(255,50,50,0.85)');
+        gl.addColorStop(0.35, 'rgba(255,40,40,0.45)');
+        gl.addColorStop(1, 'rgba(255,40,40,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cur.x, cur.y, GLOW_R, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff2a2a'; ctx.beginPath(); ctx.arc(cur.x, cur.y, CORE_R, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,236,236,0.95)'; ctx.beginPath(); ctx.arc(cur.x, cur.y, CORE_R * 0.38, 0, Math.PI * 2); ctx.fill();
+      }
+      if (pts.length >= 2 && !holdNow) raf = requestAnimationFrame(draw);   // 尾が消えきるまで描き続ける（止まっているあいだは描かない）
+    }
+    function kick() { if (!inFrame && on && ctx && !raf) raf = requestAnimationFrame(draw); }
+    // 指の位置を受けとる（iframe の中なら、親へ送る。親の窓の画面の位置にするのは、受けとった親）
+    function feed(x, y, type, ptype, src) {
+      last = { x: x, y: y };
+      if (!on) return;
+      if (inFrame) { post(window.parent, { ns: NS, k: 'ptr', t: type, x: x, y: y, pt: ptype }); return; }
+      srcWin = src || null;
+      if (type === 'pointerup' || type === 'pointercancel') { if (ptype === 'touch') cur = null; kick(); return; }   // 指で触れる画面では、離すと点を消す
+      cur = { x: x, y: y };
+      var t = holdNow || performance.now(), q = pts[pts.length - 1];
+      if (!q || Math.abs(q.x - x) + Math.abs(q.y - y) > 0.5) pts.push({ x: x, y: y, t: t });
+      else q.t = t;
+      if (pts.length > 240) pts.splice(0, pts.length - 240);
+      kick();
+    }
+    function setOn(v) {
+      on = !!v;
+      de.classList.toggle('laser-on', on);
+      if (btn) {
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? 'ふつうのカーソルに戻します（L キーでも戻せます）' : 'カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）';
+      }
+      if (!inFrame) {
+        if (on) { ensureCanvas(); cv.style.display = ''; pts = []; cur = last ? { x: last.x, y: last.y } : null; kick(); }
+        else if (cv) { cv.style.display = 'none'; pts = []; cur = null; ctx.clearRect(0, 0, W, H); }
+      }
+      broadcast();
+    }
+    function isLaserKey(e) {
+      if ((e.key !== 'l' && e.key !== 'L') || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing) return false;
+      var t = e.target, tag = t && t.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return false;
+      if (tag === 'INPUT' && TYPING[String(t.type || 'text').toLowerCase()]) return false;
+      return true;
+    }
+    function onPtr(e) { feed(e.clientX, e.clientY, e.type, e.pointerType || 'mouse', null); }
+    window.addEventListener('pointermove', onPtr, true);
+    window.addEventListener('pointerdown', onPtr, true);
+    window.addEventListener('pointerup', onPtr, true);
+    window.addEventListener('pointercancel', onPtr, true);
+    // 窓の外へ出たら点を消す（iframe の中なら親へ知らせる。親は、その iframe から来た指のときだけ消す）
+    de.addEventListener('mouseleave', function () {
+      if (!on) return;
+      if (inFrame) post(window.parent, { ns: NS, k: 'leave' });
+      else if (!srcWin) { cur = null; kick(); }
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!isLaserKey(e)) return;
+      e.preventDefault();
+      if (inFrame) post(window.parent, { ns: NS, k: 'toggle' }); else setOn(!on);
+    }, true);
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.ns !== NS) return;
+      if (inFrame && ev.source === window.parent && d.k === 'state') { setOn(!!d.on); return; }
+      var fr = frameOf(ev.source);
+      if (!fr) return;   // 自分の iframe からのものだけ受けとる
+      if (d.k === 'ask') { post(ev.source, { ns: NS, k: 'state', on: on }); return; }
+      if (d.k === 'toggle') { if (inFrame) post(window.parent, { ns: NS, k: 'toggle' }); else setOn(!on); return; }
+      if (d.k === 'leave') { if (inFrame) post(window.parent, { ns: NS, k: 'leave' }); else if (srcWin === ev.source) { cur = null; kick(); } return; }
+      if (d.k === 'ptr') { var r = fr.getBoundingClientRect(); feed(r.left + fr.clientLeft + d.x, r.top + fr.clientTop + d.y, d.t, d.pt, ev.source); }
+    });
+    if (btn) {
+      if (inFrame) btn.style.display = 'none';
+      else btn.addEventListener('click', function (e) {
+        if (e.clientX || e.clientY) last = { x: e.clientX, y: e.clientY };
+        setOn(!on);
+        btn.blur();   // 押したあとの Space・Enter で、もう一度押したことにならないように
+      });
+    }
+    window.addEventListener('resize', size);
+    if (inFrame) post(window.parent, { ns: NS, k: 'ask' });   // 親がもうレーザーを出していたら、受けとる
+    // 検査と写真の台本のための口（hold：時刻を止めて、尾を描き残す。drawNow：次のコマを待たずに、その場で描く。検査の同期の部分では、本物のコマが回らないため）
+    window._laser = {
+      isOn: function () { return on; }, set: setOn, feed: feed, canvas: function () { return cv; },
+      hold: function (t) { holdNow = t || 0; kick(); },
+      drawNow: function () { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(); },
+      state: function () { return { on: on, cur: cur, n: pts.length, W: W, H: H }; }
+    };
+  })();
+</script>
+<!-- LASER:END -->
 
   <!-- 二窓オーバーレイ -->
   <div id="splitOverlay">
@@ -409,10 +627,10 @@
     <div class="group">
       <p class="h">グラフ</p>
       <div class="row">
-        <button class="btn" id="btnVtGraph">v-tグラフ</button>
+        <button class="btn" id="btnVtGraph">v-t グラフ</button>
       </div>
       <div class="row">
-        <button class="btn" id="btnYtGraph">y-tグラフ</button>
+        <button class="btn" id="btnYtGraph">y-t グラフ</button>
       </div>
     </div>
 
@@ -503,6 +721,9 @@ function resize() {
   camera.fov    = _fixedFov ? camera.fov : hPlusFov(aspect);
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
+  // 縦の視野が変わると、グラフの字の大きさ（窓の高さの 4 %：gEmLive）も変わるので描き直す（2026-10-20・板の塊 285）
+  // 解説の v-t グラフの場面では、視点の奥行きと場面 4 のグラフをずらす量を合わせ直す（fitAutoGraphView）
+  if (_gReady) { if (vtVisible) drawVtGraph(); if (ytVisible) drawYtGraph(); fitAutoGraphView(); }
 }
 window.addEventListener('resize', resize);
 resize();
@@ -682,6 +903,11 @@ let velArrowFadeAnim = null;
 let vtLineAnim      = null;
 let _vtCanvas       = null;
 let _vtTex          = null;
+// 解説の v-t グラフの場面で、窓の大きさが変わったときに合わせ直す物（fitAutoGraphView。2026-10-20・板の塊 285）
+let _autoGraphZ     = 0;      // 場面 2・4 が決めた、視点のグラフからの奥行き（0 は決めていない）
+let _s4Plane        = null;   // 場面 4 の、左へずらす v-t グラフの板（userData.baseX がずらす前の x）
+let _s4SlideMin     = 0;      // 場面 4 で、グラフをいちばん少なくずらす量（右の矢印と重ならない所）
+let _s4Label        = null;   // 場面 4 の g の札（出ていれば、fitAutoGraphView がその札の大きさのまま奥行きを解く）
 
 // グラフ描画で参照するカラー
 const GC = {
@@ -705,6 +931,110 @@ function getPointerNDC(ev) {
 
 const GRAPH_W = 8.0, GRAPH_H = 5.0;
 const GRAPH_INIT = new THREE.Vector3(25, 25, 0);
+
+// ── グラフの画用紙の字の大きさと余白（2026-10-20・板の塊 285 の 285j18）─────────────────
+// 本人（塊 285）「…シミュレーション全体に適応させてください。」・（10-20）「全体的にいい感じだったのでこの方針のままのこりを進めてください。…」。
+// 決まりは dev\notes\textsize_design.md。目盛りの数の 1 字 em（画用紙の画素）は、決まった見る所で窓の高さの G_EM_FRAC（4 %）になる大きさ。軸の名前は G_NAME_K 倍の太字。
+//   ふだんのグラフ（v-t・y-t）：はじめの視点（カメラは z ＝ 52、グラフは z ＝ 0）で、はじめの大きさ（5 倍）のとき。グラフの大きさを変えると、字も図の一部として一緒に大きく・小さくなる。
+//   アニメーション解説の v-t グラフ：場面の終わりの視点（グラフから gAutoDepth() の所。ふつうは 10）で、場面の大きさ（1.46 倍）のとき。
+// 余白は字の大きさから決める（目盛りの数と軸の名前の字のある所を measureText で測り、すきまは 1 字の 0.3 倍）。
+//   前は 左 96・右 28・上 28・下 86 の決め打ちで、目盛りは 20 px・軸の名前は 22 px（窓の高さの、ふだんのグラフははじめの視点で約 1.6 %・1.8 %、
+//   解説の v-t グラフは場面の終わりの視点で約 2.5 %・2.7 %）だった。アニメーション解説の矢印の行き先（グラフの中の t の所）も、この余白から出す（gLayout）。
+const G_TEX_W = 1024, G_TEX_H = 640, G_EM_FRAC = 0.04, G_NAME_K = 1.1;
+const G_LIVE_DEPTH = 52, G_LIVE_SCALE = 5;      // ふだんのグラフ：はじめの視点の奥行きと、はじめの大きさ
+const G_AUTO_DEPTH = 10, G_AUTO_SCALE = 1.46;   // アニメーション解説の v-t グラフ：場面の終わりの視点のふつうの奥行きと、場面の大きさ
+// 窓の高さの G_EM_FRAC が、奥行き depth の所にある高さ planeWorldH（世界の長さ）の板の、画用紙の何画素か（いまのカメラの縦の視野で）
+function gTexEm(planeWorldH, depth) {
+  return G_EM_FRAC * G_TEX_H * 2 * depth * Math.tan(camera.fov * Math.PI / 360) / planeWorldH;
+}
+const gEmLive = () => gTexEm(GRAPH_H * G_LIVE_SCALE, G_LIVE_DEPTH);
+const gEmAuto = () => gTexEm(GRAPH_H * G_AUTO_SCALE, gAutoDepth());
+// アニメーション解説の v-t グラフの場面（2〜4）の視点の、グラフからの奥行き。ふつうは G_AUTO_DEPTH。
+// 窓が横に短いと、場面 4 の並び（左へずらしたグラフ・右上の矢印・寸法線・g の札・重力加速度の札）が窓のふちで切れるので、
+//   そのときだけ、入りきる所まで下がる（字は、下がった視点で窓の高さの 4 % になる大きさで描く。2026-10-20・板の塊 285）。
+//   前は 10 の決め打ちで、窓が横に短いと、グラフの縦軸の名前と目盛りの字・g の札が窓のふちで切れていた
+const S4_ROW_XS = [3.5, 4.5, 5.5];   // 場面 4：右上に並べる矢印の x
+const S4_CAP_W  = 5.5;               // 場面 4：重力加速度の札の世界の幅（画用紙まるごと）
+// gEm：出ている g の札の 1 字（世界の長さ）。渡さないときは、g の札をその奥行きで窓の高さの 4 % の大きさとして解く
+function gAutoDepth(gEm) {
+  const t = Math.tan(camera.fov * Math.PI / 360), kh = t * camera.aspect;   // 奥行き 1 あたりの、見える縦の半分と横の半分
+  const gHalfW = GRAPH_W * G_AUTO_SCALE / 2, m = 0.2;                       // m：窓のふちとのすきま
+  const n = S4_ROW_XS.length;
+  const left = 2 * gHalfW - (S4_ROW_XS[0] - 0.3 - 0.4);                      // グラフをいちばん少なくずらしたときの左のはし（矢じりの半分の幅はいちばん大きい 0.3）
+  const capR = (S4_ROW_XS[0] + S4_ROW_XS[n - 1]) / 2 + 1.5 + S4_CAP_W / 2;   // 重力加速度の札の右のはし
+  const dimR = S4_ROW_XS[n - 1] + 0.5 + 0.25 / 2;                           // 寸法線の横の目盛りの右のはし（g の札はこの右）
+  const gW = gInk('g = 9.8 m/s²', `bold ${LAB_TEX_PX}px system-ui`).w / LAB_TEX_PX;   // g の札の字の幅（1 字を 1 として）
+  const zg = gEm ? (dimR + (LAB_GAP + gW) * gEm + m) / kh
+                 : (dimR + m) / Math.max(0.1, kh - G_EM_FRAC * 2 * t * (LAB_GAP + gW));   // g の札の 1 字は奥行きに比例するので、その分を引く
+  return Math.min(3 * G_AUTO_DEPTH, Math.max(G_AUTO_DEPTH, (left + m) / kh, (capR + m) / kh, zg));
+}
+// 場面 4 で v-t グラフを左へずらす量（前は 4 の決め打ち）。場面の視点（グラフから奥行き z の所）で、グラフの板の左のはし
+//   （縦軸の名前と目盛りの字）が窓の左のふちから 0.2 の所より内に来る量までにする（4 より大きくはしない）。
+//   ただし、右の矢印の矢じりに 0.4 より近づく量（_s4SlideMin より少ない量）にはしない
+function s4Slide(z) {
+  const gHalfW = GRAPH_W * G_AUTO_SCALE / 2;
+  const halfVisW = z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+  return Math.max(_s4SlideMin, Math.min(4, halfVisW - gHalfW - 0.2));
+}
+// 解説の v-t グラフの場面（2〜4）で、窓の大きさが変わったとき（全画面の切りかえなど）に合わせ直す：
+//   視点が場面の決めた所のまま（グラフの正面・奥行き _autoGraphZ）なら、奥行きを gAutoDepth に合わせ直す（回したり寄せたりしたあとの視点は触らない）。
+//   g の札が出ていれば、その札の大きさのまま入りきる奥行きにする。場面 4 では、グラフを左へずらす量も合わせ直す（窓のふちでグラフの字が切れないように）。
+//   字の大きさは、場面に入ったときの窓で決めたまま（窓が横に短くなって視点が下がると、場面に入り直すまで窓の高さの 4 % より小さい）
+function fitAutoGraphView() {
+  if (!autoMode || autoSceneIndex < 1 || !_autoGraphZ) return;
+  const z = gAutoDepth(_s4Label ? _s4Label.userData.lab.em : 0), tol = 1e-3;
+  if (viewTween) {
+    if (Math.abs(viewTween.endPos.z - _autoGraphZ) < tol) { viewTween.endPos.z = z; _autoGraphZ = z; }
+  } else if (Math.abs(camera.position.z - _autoGraphZ) < tol &&
+             Math.abs(camera.position.x - controls.target.x) < tol && Math.abs(camera.position.y - controls.target.y) < tol) {
+    camera.position.z = z; controls.update(); _autoGraphZ = z;
+  }
+  if (_s4Plane) {
+    if (rowArrowAnim && rowArrowAnim.vtPlane === _s4Plane) rowArrowAnim.vtToX = _s4Plane.userData.baseX - s4Slide(z);
+    else _s4Plane.position.x = _s4Plane.userData.baseX - s4Slide(z);
+  }
+}
+const _gMeasCtx = document.createElement('canvas').getContext('2d');
+function gInk(text, font) {
+  _gMeasCtx.font = font;
+  const m = _gMeasCtx.measureText(String(text));
+  return { w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight, asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent };
+}
+// 余白と、字の置き方に使う数（yTicks・xTicks は目盛りの字、xName・yName は軸の名前）
+function gLayout(em, yTicks, xTicks, xName, yName) {
+  const tf = `${em}px system-ui`, nf = `bold ${G_NAME_K * em}px system-ui`, g = 0.3 * em, pad = 0.3 * em, over = 10;
+  const yw = Math.max(...yTicks.map(t => gInk(t, tf).w));
+  const tick = gInk('0123456789', tf), xn = gInk(xName, nf), yn = gInk(yName, nf);
+  const xLast = gInk(xTicks[xTicks.length - 1], tf).w;
+  const PL = Math.ceil(pad + yn.asc + yn.desc + g + yw + g + over);   // 回した縦軸の名前・目盛りの数・軸のはみ出し
+  const PB = Math.ceil(2.5 + g + tick.asc + g + xn.asc + xn.desc + pad);   // 軸の太さの半分・目盛りの数・横軸の名前
+  const PT = Math.ceil(Math.max(over + 4, tick.asc / 2 + pad));   // いちばん上の目盛りの数の上半分
+  const PR = Math.ceil(Math.max(28, xLast / 2 + pad));            // いちばん右の目盛りの数の右半分
+  return { em, tf, nf, g, pad, over, PL, PB, PT, PR, pw: G_TEX_W - PL - PR, ph: G_TEX_H - PT - PB, tickAsc: tick.asc, xn, yn };
+}
+// 目盛りの字と軸の名前を描く：y の目盛りは縦軸のすぐ左で、目盛りの線と高さのまん中をそろえる。x の目盛りは横軸のすぐ下で、字の上の端をそろえる。
+// 横軸の名前はその下のまん中、縦軸の名前は回して左のはしに
+function gDrawLabels(ctx, L, yTicks, yOf, xTicks, xOf, xName, yName, tickColor, nameColor) {
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = tickColor; ctx.font = L.tf;
+  ctx.textAlign = 'right';
+  for (const v of yTicks) ctx.fillText(v, L.PL - L.over - L.g, yOf(v) + L.tickAsc / 2);
+  ctx.textAlign = 'center';
+  const xTop = L.PT + L.ph + 2.5 + L.g;
+  for (const t of xTicks) ctx.fillText(t, xOf(t), xTop + L.tickAsc);
+  ctx.fillStyle = nameColor; ctx.font = L.nf;
+  ctx.fillText(xName, L.PL + L.pw / 2, xTop + L.tickAsc + L.g + L.xn.asc);
+  ctx.save();
+  ctx.translate(L.pad + L.yn.asc, L.PT + L.ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(yName, 0, 0);
+  ctx.restore();
+}
+// アニメーション解説の v-t グラフ（drawVtGraphStatic）の目盛りと名前（場面の矢印の行き先も、この余白から出す）
+const VT_STATIC_Y = [0, 10, 20, 30, 40], VT_STATIC_X = [0, 1, 2, 3, 4];
+const vtStaticLayout = em => gLayout(em, VT_STATIC_Y, VT_STATIC_X, 't  (s)', 'v  (m/s)');
+// ふだんのグラフを描き直してよいか（窓の大きさが変わったとき resize が描き直す。グラフの入れ物を作り終える前は描かない）
+var _gReady = false;
 
 let vtVisible = false;
 let vtData    = [];
@@ -737,17 +1067,6 @@ function makeGHandles(plane) {
 function drawVtGraph() {
   if (!gCtx) return;
   const W = gCanvas.width, H = gCanvas.height;
-  const PL = 96, PR = 28, PT = 28, PB = 86;
-  const pw = W - PL - PR, ph = H - PT - PB;
-
-  gCtx.clearRect(0, 0, W, H);
-  gCtx.fillStyle = GC.bg;
-  gCtx.fillRect(0, 0, W, H);
-
-  // 枠
-  gCtx.strokeStyle = GC.frame;
-  gCtx.lineWidth = 4;
-  gCtx.strokeRect(PL, PT, pw, ph);
 
   // スケール
   const rawV = vtData.length > 0 ? Math.max(...vtData.map(d => d.v)) : 0;
@@ -762,6 +1081,22 @@ function drawVtGraph() {
   const tMax  = Math.ceil(T_FALL / tStep) * tStep;
   const vMax  = 40;
   const vStep = 10;
+
+  // 余白は字の大きさから（gLayout。2026-10-20・板の塊 285）
+  const yTicks = [], xTicks = [];
+  for (let v = 0; v <= vMax + 1e-9; v += vStep) yTicks.push(+v.toFixed(1));
+  for (let t = 0; t <= tMax + 1e-9; t += tStep) xTicks.push(+t.toFixed(1));
+  const L = gLayout(gEmLive(), yTicks, xTicks, 't (s)', 'v (m/s)');
+  const PL = L.PL, PT = L.PT, pw = L.pw, ph = L.ph;
+
+  gCtx.clearRect(0, 0, W, H);
+  gCtx.fillStyle = GC.bg;
+  gCtx.fillRect(0, 0, W, H);
+
+  // 枠
+  gCtx.strokeStyle = GC.frame;
+  gCtx.lineWidth = 4;
+  gCtx.strokeRect(PL, PT, pw, ph);
 
   // グリッド
   gCtx.strokeStyle = GC.grid;
@@ -781,30 +1116,8 @@ function drawVtGraph() {
   gCtx.beginPath(); gCtx.moveTo(PL - 10, PT + ph); gCtx.lineTo(PL + pw, PT + ph); gCtx.stroke();
   gCtx.beginPath(); gCtx.moveTo(PL, PT + ph); gCtx.lineTo(PL, PT - 10); gCtx.stroke();
 
-  // 目盛り
-  gCtx.fillStyle = GC.tick;
-  gCtx.font = '20px system-ui';
-  gCtx.textAlign = 'right';
-  for (let v = 0; v <= vMax + 1e-9; v += vStep) {
-    const y = PT + ph - (v / vMax) * ph;
-    gCtx.fillText(+v.toFixed(1), PL - 10, y + 8);
-  }
-  gCtx.textAlign = 'center';
-  for (let t = 0; t <= tMax + 1e-9; t += tStep) {
-    const x = PL + (t / tMax) * pw;
-    gCtx.fillText(+t.toFixed(1), x, PT + ph + 38);
-  }
-
-  // 軸ラベル
-  gCtx.fillStyle = GC.label;
-  gCtx.font = 'bold 22px system-ui';
-  gCtx.textAlign = 'center';
-  gCtx.fillText('t (s)', PL + pw / 2, H - 10);
-  gCtx.save();
-  gCtx.translate(22, PT + ph / 2);
-  gCtx.rotate(-Math.PI / 2);
-  gCtx.fillText('v (m/s)', 0, 0);
-  gCtx.restore();
+  // 目盛りと軸ラベル
+  gDrawLabels(gCtx, L, yTicks, v => PT + ph - (v / vMax) * ph, xTicks, t => PL + (t / tMax) * pw, 't (s)', 'v (m/s)', GC.tick, GC.label);
 
   // データ線
   if (vtData.length >= 2) {
@@ -983,6 +1296,7 @@ let ytData    = [];
 
 let ytCanvas = null, ytCtx = null, ytTex = null;
 let ytGroup  = null, ytPlane = null;
+_gReady = true;   // ここから先は、resize がグラフを描き直してよい（vtVisible・ytVisible と画用紙の入れ物ができた）
 let ytHandles = [], ytSelected = false;
 
 function makeYtHandles(plane) {
@@ -1005,16 +1319,6 @@ function makeYtHandles(plane) {
 function drawYtGraph() {
   if (!ytCtx) return;
   const W = ytCanvas.width, H = ytCanvas.height;
-  const PL = 96, PR = 28, PT = 28, PB = 86;
-  const pw = W - PL - PR, ph = H - PT - PB;
-
-  ytCtx.clearRect(0, 0, W, H);
-  ytCtx.fillStyle = GC.bg;
-  ytCtx.fillRect(0, 0, W, H);
-
-  ytCtx.strokeStyle = GC.frame;
-  ytCtx.lineWidth = 4;
-  ytCtx.strokeRect(PL, PT, pw, ph);
 
   const rawY = ytData.length > 0 ? Math.max(...ytData.map(d => d.y)) : 0;
   function niceStepY(span, tgt) {
@@ -1028,6 +1332,21 @@ function drawYtGraph() {
   const tMax  = Math.ceil(T_FALL / tStep) * tStep;
   const yMax  = 80;
   const yStep = 20;
+
+  // 余白は字の大きさから（gLayout。2026-10-20・板の塊 285）
+  const yTicks = [], xTicks = [];
+  for (let y = 0; y <= yMax + 1e-9; y += yStep) yTicks.push(+y.toFixed(1));
+  for (let t = 0; t <= tMax + 1e-9; t += tStep) xTicks.push(+t.toFixed(1));
+  const L = gLayout(gEmLive(), yTicks, xTicks, 't (s)', 'y (m)');
+  const PL = L.PL, PT = L.PT, pw = L.pw, ph = L.ph;
+
+  ytCtx.clearRect(0, 0, W, H);
+  ytCtx.fillStyle = GC.bg;
+  ytCtx.fillRect(0, 0, W, H);
+
+  ytCtx.strokeStyle = GC.frame;
+  ytCtx.lineWidth = 4;
+  ytCtx.strokeRect(PL, PT, pw, ph);
 
   ytCtx.strokeStyle = GC.grid;
   ytCtx.lineWidth = 2;
@@ -1045,28 +1364,7 @@ function drawYtGraph() {
   ytCtx.beginPath(); ytCtx.moveTo(PL - 10, PT + ph); ytCtx.lineTo(PL + pw, PT + ph); ytCtx.stroke();
   ytCtx.beginPath(); ytCtx.moveTo(PL, PT + ph); ytCtx.lineTo(PL, PT - 10); ytCtx.stroke();
 
-  ytCtx.fillStyle = GC.tick;
-  ytCtx.font = '20px system-ui';
-  ytCtx.textAlign = 'right';
-  for (let y = 0; y <= yMax + 1e-9; y += yStep) {
-    const cy = PT + ph - (y / yMax) * ph;
-    ytCtx.fillText(+y.toFixed(1), PL - 10, cy + 8);
-  }
-  ytCtx.textAlign = 'center';
-  for (let t = 0; t <= tMax + 1e-9; t += tStep) {
-    const x = PL + (t / tMax) * pw;
-    ytCtx.fillText(+t.toFixed(1), x, PT + ph + 38);
-  }
-
-  ytCtx.fillStyle = GC.label;
-  ytCtx.font = 'bold 22px system-ui';
-  ytCtx.textAlign = 'center';
-  ytCtx.fillText('t (s)', PL + pw / 2, H - 10);
-  ytCtx.save();
-  ytCtx.translate(22, PT + ph / 2);
-  ytCtx.rotate(-Math.PI / 2);
-  ytCtx.fillText('y (m)', 0, 0);
-  ytCtx.restore();
+  gDrawLabels(ytCtx, L, yTicks, y => PT + ph - (y / yMax) * ph, xTicks, t => PL + (t / tMax) * pw, 't (s)', 'y (m)', GC.tick, GC.label);
 
   if (ytData.length >= 2) {
     ytCtx.strokeStyle = GC.ytLine;
@@ -1277,38 +1575,55 @@ const strobeMat = new THREE.MeshPhongMaterial({
   transparent: true, opacity: 0.40,
 });
 
-function makeTimeLabel(t, pos) {
+// ── アニメーション解説の札（時刻・g = 9.8 m/s²）の字の大きさと置き方（2026-10-20・板の塊 285 の 285j18）──────
+// 1 字は、場面の視点（場面 1 はカメラから AUTO_CAM_POS.z の所、場面 4 はグラフから gAutoDepth() の所）で窓の高さの G_EM_FRAC（4 %）。
+//   ズームでは変えない（札も図の一部として一緒に大きく・小さくなる）。
+// 置き場所は、字のある所の四角（measureText の actualBoundingBox）が、付く相手（球・寸法線）から 1 字の LAB_GAP 倍の所に来るように決める。字には白い縁（1 字の LAB_HALO 倍）。
+//   前は画用紙の四角で置いていて、1 字は 時刻の札が窓の高さの約 3.1 %・g の札が約 3.85 %、すきまは 時刻の札が球から 1 字の約 1.75 倍・g の札が寸法線から約 1.9 倍だった。
+const LAB_TEX_PX = 128, LAB_GAP = 0.2, LAB_HALO = 0.12;
+// 奥行き depth の所で、窓の高さの G_EM_FRAC になる世界の長さ（いまのカメラの縦の視野で）
+function labEmAt(depth) { return G_EM_FRAC * 2 * depth * Math.tan(camera.fov * Math.PI / 360); }
+// 字を 1 字 LAB_TEX_PX 画素で画用紙に描き、字のある所の四角（画用紙の画素。y は下向き）を userData.lab に持つ札を作る
+function makeInkLabel(text, { color = '#000', bold = true, family = 'system-ui' } = {}) {
+  const P = LAB_TEX_PX, font = `${bold ? 'bold ' : ''}${P}px ${family}`;
+  const meas = document.createElement('canvas').getContext('2d'); meas.font = font;
+  const m = meas.measureText(text);
+  const l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight, a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent;
+  const pad = Math.ceil(P * (0.3 + LAB_HALO));
   const c = document.createElement('canvas');
-  c.width = 320; c.height = 88;
-  const ctx = c.getContext('2d');
-  ctx.font = 'bold 56px system-ui';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = GC.axis;
-  ctx.fillText('t = ' + t.toFixed(2) + ' s', 316, 44);
-  const tex = new THREE.CanvasTexture(c);
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
+  c.width = Math.ceil(l + r) + pad * 2; c.height = Math.ceil(a + d) + pad * 2;
+  const g = c.getContext('2d');
+  g.font = font; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  g.strokeStyle = '#fff'; g.lineWidth = 2 * LAB_HALO * P; g.strokeText(text, pad + l, pad + a);
+  g.fillStyle = color; g.fillText(text, pad + l, pad + a);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.userData.lab = { text, cw: c.width, ch: c.height, ink: { x0: pad, x1: pad + l + r, y0: pad, y1: pad + a + d } };
+  return sp;
+}
+// 札の 1 字を em（世界の長さ）にし、字のある所の四角の (ax, ay)（0 が左・上、1 が右・下）の所が (x, y, z) に来るように置く（画用紙の右は世界の +X、下は −Y）
+function putInkLabel(sp, em, x, y, z, ax, ay) {
+  const L = sp.userData.lab, s = em / LAB_TEX_PX;   // 画用紙の 1 画素の世界の長さ
+  sp.scale.set(L.cw * s, L.ch * s, 1);
+  const px = L.ink.x0 + ax * (L.ink.x1 - L.ink.x0), py = L.ink.y0 + ay * (L.ink.y1 - L.ink.y0);
+  sp.position.set(x - (px - L.cw / 2) * s, y + (py - L.ch / 2) * s, z);
+  sp.userData.lab.em = em;
+}
+
+// ストロボの時刻の札：字のある所の右のはしを、球の左のはしから 1 字の LAB_GAP 倍の所に、高さのまん中を球のまん中にそろえる
+function makeTimeLabel(t, pos) {
+  const sprite = makeInkLabel('t = ' + t.toFixed(2) + ' s', { color: GC.axis });
   sprite.renderOrder = 100;
-  sprite.scale.set(15, 3.75, 1);
-  sprite.position.set(pos.x - 12, pos.y, pos.z);
+  const em = labEmAt(AUTO_CAM_POS.z - pos.z);
+  putInkLabel(sprite, em, pos.x - BALL_RADIUS - LAB_GAP * em, pos.y, pos.z, 1, 0.5);
   return sprite;
 }
 
+// 場面 4 の寸法線の札（はじめは見えない。dimLineAnim が濃くする）。置き場所は使う所で putInkLabel で決める
 function makeDimLabel(text) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 96;
-  const ctx = c.getContext('2d');
-  ctx.font = 'bold 52px system-ui';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(0,0,0,0.95)';
-  ctx.fillText(text, 8, 48);
-  const tex = new THREE.CanvasTexture(c);
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
+  const sprite = makeInkLabel(text, { color: 'rgba(0,0,0,0.95)' });
+  sprite.material.opacity = 0;
   sprite.renderOrder = 101;
-  sprite.scale.set(3.5, 0.66, 1);
   return sprite;
 }
 
@@ -1396,8 +1711,9 @@ function drawAtGraph(canvas, { dotsAlpha = 0, lineAlpha = 0 } = {}) {
 
 function drawVtGraphStatic(canvas, { dotsAlpha = 0, lineAlpha = 0 } = {}) {
   const W = canvas.width, H = canvas.height;
-  const PL = 96, PR = 28, PT = 28, PB = 86;
-  const pw = W - PL - PR, ph = H - PT - PB;
+  // 字の大きさは、場面を作ったときに決めた値（canvas._gEm）のまま（場面の途中で窓の大きさが変わっても、矢印の行き先と余白がずれないように）
+  const L = vtStaticLayout(canvas._gEm || (canvas._gEm = gEmAuto()));
+  const PL = L.PL, PT = L.PT, pw = L.pw, ph = L.ph;
   const tMax = 4, vMax = 40;
   const ctx = canvas.getContext('2d');
 
@@ -1422,28 +1738,7 @@ function drawVtGraphStatic(canvas, { dotsAlpha = 0, lineAlpha = 0 } = {}) {
   ctx.beginPath(); ctx.moveTo(PL - 10, PT + ph); ctx.lineTo(PL + pw, PT + ph); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(PL, PT + ph); ctx.lineTo(PL, PT - 10); ctx.stroke();
 
-  ctx.fillStyle = GC.tick;
-  ctx.font = '20px system-ui';
-  ctx.textAlign = 'right';
-  for (let v = 0; v <= vMax; v += 10) {
-    const y = PT + ph - (v / vMax) * ph;
-    ctx.fillText(v, PL - 10, y + 8);
-  }
-  ctx.textAlign = 'center';
-  for (let t = 0; t <= tMax; t++) {
-    const x = PL + (t / tMax) * pw;
-    ctx.fillText(t, x, PT + ph + 38);
-  }
-
-  ctx.fillStyle = GC.label;
-  ctx.font = 'bold 22px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText('t  (s)', PL + pw / 2, H - 10);
-  ctx.save();
-  ctx.translate(22, PT + ph / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText('v  (m/s)', 0, 0);
-  ctx.restore();
+  gDrawLabels(ctx, L, VT_STATIC_Y, v => PT + ph - (v / vMax) * ph, VT_STATIC_X, t => PL + (t / tMax) * pw, 't  (s)', 'v  (m/s)', GC.tick, GC.label);
 
   if (dotsAlpha > 0) {
     ctx.globalAlpha = dotsAlpha;
@@ -1518,15 +1813,13 @@ function createStrobePhotoTexture() {
     ctx.textAlign = 'right';
     ctx.fillText(`t = ${ti}.00 s`, BX - 20, by + 8);
 
-    // 速度矢印（下向き、右側）
+    // 速度矢印（下向き、右側）。矢じりは く の字（2026-10-02 本人「すべて「く の字」にそろえてください」。前は塗りの三角）
     const ax = BX + 22, ay1 = by + 14, ay2 = by + 14 + arrowLen;
-    ctx.strokeStyle = GC.vtStaticLine; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(ax, ay1); ctx.lineTo(ax, ay2); ctx.stroke();
-    ctx.fillStyle = GC.vtStaticLine;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay2 + 9);
-    ctx.lineTo(ax - 6, ay2); ctx.lineTo(ax + 6, ay2);
-    ctx.closePath(); ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = GC.vtStaticLine; ctx.lineWidth = 3; ctx.lineJoin = 'miter';
+    ctx.beginPath(); ctx.moveTo(ax, ay1); ctx.lineTo(ax, ay2 + 9); ctx.stroke();                                // 軸は先まで
+    ctx.beginPath(); ctx.moveTo(ax - 6, ay2); ctx.lineTo(ax, ay2 + 9); ctx.lineTo(ax + 6, ay2); ctx.stroke();   // 羽根（先を留め継ぎ）
+    ctx.restore();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -1598,41 +1891,105 @@ function clearStrobeSnapshots() {
   _s2StrobeBalls  = [];
   _vtCanvas       = null;
   _vtTex          = null;
+  _s4Plane        = null;
+  _s4Label        = null;
 }
 
 // ── 速度ベクトル ──────────────────────────────────────────────────────────────
 let velVecMode = false;
 
-// シリンダー軸を使ったメッシュ矢印（線の太さを自由に設定できる）
-function makeMeshArrow(color, shaftR = 0.07) {
-  const g   = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color, depthTest: false });
-  const shaftGeo = new THREE.CylinderGeometry(shaftR, shaftR, 1, 8);
-  shaftGeo.translate(0, 0.5, 0); // 根元を原点に
-  const shaft = new THREE.Mesh(shaftGeo, mat);
-  shaft.renderOrder = 101;
-  const coneGeo = new THREE.ConeGeometry(1, 1, 8);
-  coneGeo.translate(0, 0.5, 0); // 根元を原点に
-  const cone = new THREE.Mesh(coneGeo, mat);
-  cone.renderOrder = 101;
-  g.add(shaft); g.add(cone);
-  g.setLength = function(len, hLen, hW) {
-    const sLen = Math.max(0.01, len - hLen);
-    shaft.scale.y = sLen;
-    cone.scale.set(hW, hLen, hW);
-    cone.position.y = sLen;
-  };
-  g.setDirection = function(dir) {
-    const up = new THREE.Vector3(0, 1, 0);
-    const d  = dir.clone().normalize();
-    if (Math.abs(d.dot(up)) > 0.9999) {
-      g.quaternion.setFromAxisAngle(new THREE.Vector3(1,0,0), d.y < 0 ? Math.PI : 0);
-    } else {
-      g.quaternion.setFromUnitVectors(up, d);
+// ===== く の字の矢印（CLAUDE.md §6。2026-10-02 本人「すべて「く の字」にそろえてください」）=====
+// THREE.ArrowHelper（線と円すいの矢じり）と同じ使い方（setDirection・setLength・setColor・position・visible・line・cone）で、
+// 矢じりを、先端を留め継ぎ（miter）した く の字にした平らな矢印。line が軸の帯、cone が く の字（名前は ArrowHelper に合わせた）。
+// 平らなので、描く前に毎コマ faceChevronArrows(シーン, カメラ) で、矢印の軸のまわりに回してカメラへ向ける。
+// 矢じりの半幅は矢じりの長さの半分（物質と電場の く の字と同じ比）。線の太さは、シミュごとに決めた CHEV_W（opts.width で変えられる）。
+// ただし矢じりの長さの 0.3 倍より太くはしない（短い矢印の く の字がつぶれないように）。
+// 同じ面にあるグラフの板などに負けないよう、少し手前に描く（polygonOffset）。カメラへは、画面と平行になるように向ける
+// length は先（く の字の外側の角）までの長さ。headWidth は ArrowHelper と同じ並びにするために受けとるだけで、使わない
+const CHEV_W = 0.14;   // く の字の矢印の線の太さ（前の速度ベクトルの円柱の太さ）
+const _chevShaftGeo = new THREE.PlaneGeometry(1, 1);
+const _chevUp = new THREE.Vector3(0, 1, 0);
+const _chevV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const _chevQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+const _chevM = new THREE.Matrix4();
+// 外側の先を原点に、羽根を −Y へ伸ばした く の字（XY の面）の 4 枚の三角形を arr に書く（a：羽根の半幅・h：矢じりの長さ・w：線の太さ）。戻り値は先の留め継ぎの量
+function writeChevron(arr, a, h, w) {
+  const m = Math.hypot(a, h), miter = (w / 2) * m / a;
+  const onx = h / m * (w / 2), ony = a / m * (w / 2), ey = -h - miter;
+  const P = [
+    [0, 0], [-a - onx, ey + ony], [-a + onx, ey - ony],
+    [0, 0], [-a + onx, ey - ony], [0, -2 * miter],
+    [0, 0], [0, -2 * miter], [a - onx, ey - ony],
+    [0, 0], [a - onx, ey - ony], [a + onx, ey + ony],
+  ];
+  for (let i = 0; i < 12; i++) { arr[i * 3] = P[i][0]; arr[i * 3 + 1] = P[i][1]; arr[i * 3 + 2] = 0; }
+  return miter;
+}
+class ChevronArrow extends THREE.Object3D {
+  constructor(dir = new THREE.Vector3(0, 1, 0), origin = new THREE.Vector3(), length = 1, color = 0xffff00, headLength = length * 0.2, headWidth = headLength * 0.2, opts = {}) {
+    super();
+    this.type = 'ChevronArrow';
+    this.isChevronArrow = true;
+    this.fixedWidth = opts.width || 0;
+    const mat = () => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    this.line = new THREE.Mesh(_chevShaftGeo, mat());           // 軸の帯
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3));
+    this.cone = new THREE.Mesh(g, mat());                       // く の字の矢じり
+    this.line.frustumCulled = false; this.cone.frustumCulled = false;
+    this.add(this.line); this.add(this.cone);
+    this.dir = new THREE.Vector3(0, 1, 0);
+    this._h = -1; this._w = -1; this._miter = 0;
+    this.position.copy(origin);
+    this.setDirection(dir);
+    this.setLength(length, headLength, headWidth);
+  }
+  setDirection(dir) {
+    this.dir.copy(dir).normalize();
+    // カメラへ向けるまでの仮の向き（+Y を dir へ）。描く前に faceCamera で軸のまわりに回す
+    if (this.dir.y > 0.99999) this.quaternion.set(0, 0, 0, 1);
+    else if (this.dir.y < -0.99999) this.quaternion.set(1, 0, 0, 0);
+    else this.quaternion.setFromUnitVectors(_chevUp, this.dir);
+  }
+  setLength(length, headLength = length * 0.2, headWidth) {
+    const h = Math.max(1e-6, Math.min(headLength, length));
+    const w = Math.min(this.fixedWidth || CHEV_W, h * 0.3);
+    if (Math.abs(h - this._h) > 1e-9 || Math.abs(w - this._w) > 1e-9) {
+      const pos = this.cone.geometry.attributes.position;
+      this._miter = writeChevron(pos.array, h * 0.5, h, w);
+      pos.needsUpdate = true;
+      this._h = h; this._w = w;
     }
-  };
-  g.setColor = function(c) { mat.color.set(c); };
-  return g;
+    this.cone.position.y = length;
+    const ls = length - 2 * this._miter;                        // 軸は く の字の内側の角まで
+    this.line.visible = ls > 1e-6;
+    this.line.scale.set(w, Math.max(1e-6, ls), 1);
+    this.line.position.y = ls / 2;
+  }
+  setColor(color) { this.line.material.color.set(color); this.cone.material.color.set(color); }
+  // 矢印の軸のまわりに回して、平らな面をカメラへ向ける（軸の向きは変えない）
+  faceCamera(cam) {
+    const pq = this.parent ? this.parent.getWorldQuaternion(_chevQ[0]) : _chevQ[0].identity();
+    const d = _chevV[0].copy(this.dir).applyQuaternion(pq);
+    const toCam = _chevV[1];
+    cam.getWorldDirection(toCam).negate();                     // 画面の手前の向き（カメラの見る向きの逆）
+    const x = _chevV[3].crossVectors(d, toCam);
+    if (x.lengthSq() < 1e-12) return;                           // 軸をまっすぐ前後から見るときは、向きを変えない
+    x.normalize();
+    const z = _chevV[4].crossVectors(x, d).normalize();
+    _chevM.makeBasis(x, d, z);
+    this.quaternion.setFromRotationMatrix(_chevM);
+    if (this.parent) this.quaternion.premultiply(pq.invert());
+  }
+}
+function faceChevronArrows(scn, cam) { scn.traverseVisible(o => { if (o.isChevronArrow) o.faceCamera(cam); }); }
+
+// 速度ベクトルの矢印。く の字（2026-10-02。前は円柱と円すいの立体の矢印）。
+// 線の太さは前の円柱の太さ（直径 shaftR×2）のまま。いつも手前に描く（depthTest なし・renderOrder 101）のも前と同じ
+function makeMeshArrow(color, shaftR = 0.07) {
+  const a = new ChevronArrow(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 1, color, 0.25, 0.15, { width: shaftR * 2 });
+  for (const m of [a.line, a.cone]) { m.material.depthTest = false; m.renderOrder = 101; }
+  return a;
 }
 
 const _velDir  = new THREE.Vector3(0, -1, 0);
@@ -2013,7 +2370,7 @@ function tick() {
       vtGraphAnim.camTriggered = true;
       viewTween = {
         startPos:    camera.position.clone(),
-        endPos:      new THREE.Vector3(vtGraphAnim.camCX, vtGraphAnim.camCY, 10),
+        endPos:      new THREE.Vector3(vtGraphAnim.camCX, vtGraphAnim.camCY, gAutoDepth()),
         startTarget: controls.target.clone(),
         endTarget:   new THREE.Vector3(vtGraphAnim.camCX, vtGraphAnim.camCY, 0),
         startTime:   nowSec(),
@@ -2128,6 +2485,7 @@ function tick() {
   controls.update();
   if (window._inkDirty   && window._inkBoardTex)   { window._inkBoardTex.needsUpdate   = true; window._inkDirty   = false; }
   if (window._shapeDirty && window._shapeBoardTex) { window._shapeBoardTex.needsUpdate = true; window._shapeDirty = false; }
+  faceChevronArrows(scene, camera);   // く の字の矢印を、軸のまわりに回してカメラへ向ける（2026-10-02）
   renderer.render(scene, camera);
 }
 const normalTimerEl = document.getElementById('normalTimer');
@@ -2352,7 +2710,7 @@ const scenes = [
         const len = speed * 0.15;
         const headLen = Math.min(len * 0.25, 0.8);
         const headW   = Math.min(len * 0.15, 0.5);
-        const arrow = new THREE.ArrowHelper(
+        const arrow = new ChevronArrow(
           new THREE.Vector3(0, -1, 0), startPos, len, pinkMat.color.getHex(), headLen, headW
         );
         arrow.line.material.transparent = true;
@@ -2372,15 +2730,17 @@ const scenes = [
       // v-t グラフ座標（場面4と同じスケール）
       const VT_SCALE = 1.46;
       const VT_CX = 0, VT_CY = 35, VT_TMAX = 4;
-      const plotW      = (900 / 1024) * GRAPH_W * VT_SCALE;
-      const plotLeft   = VT_CX - GRAPH_W * VT_SCALE / 2 + (96 / 1024) * GRAPH_W * VT_SCALE;
-      const plotBottom = VT_CY + GRAPH_H * VT_SCALE / 2 - (554 / 640) * GRAPH_H * VT_SCALE;
+      const VTL = vtStaticLayout(gEmAuto());   // 余白は字の大きさから（drawVtGraphStatic と同じ。2026-10-20・板の塊 285）
+      const plotW      = (VTL.pw / G_TEX_W) * GRAPH_W * VT_SCALE;
+      const plotLeft   = VT_CX - GRAPH_W * VT_SCALE / 2 + (VTL.PL / G_TEX_W) * GRAPH_W * VT_SCALE;
+      const plotBottom = VT_CY + GRAPH_H * VT_SCALE / 2 - ((VTL.PT + VTL.ph) / G_TEX_H) * GRAPH_H * VT_SCALE;
       const vtTargetXs = [0.5, 1.5, 2.5, 3.5].map(t => plotLeft + (t / VT_TMAX) * plotW);
       const vtTargetY  = plotBottom;
 
       // v-t グラフパネルを生成（opacity=0 で不可視、後でフェードイン）
       const vtCanvas2 = document.createElement('canvas');
       vtCanvas2.width = 1024; vtCanvas2.height = 640;
+      vtCanvas2._gEm = VTL.em;
       drawVtGraphStatic(vtCanvas2);
       const vtTex2 = new THREE.CanvasTexture(vtCanvas2);
       vtTex2.colorSpace = THREE.SRGBColorSpace;
@@ -2430,23 +2790,25 @@ const scenes = [
       // 最初から v-t グラフと同じ視点へ移動（ズームなし）
       viewTween = {
         startPos:    camera.position.clone(),
-        endPos:      new THREE.Vector3(VT_CX, VT_CY, 10),
+        endPos:      new THREE.Vector3(VT_CX, VT_CY, gAutoDepth()),
         startTarget: controls.target.clone(),
         endTarget:   new THREE.Vector3(VT_CX, VT_CY, 0),
         startTime:   nowSec(),
         dur:         1.2,
       };
+      _autoGraphZ = viewTween.endPos.z;   // 窓の大きさが変わったとき、fitAutoGraphView が合わせ直す
     },
   },
   {
-    title: 'v-tグラフ（点線）',
+    title: 'v-t グラフ（点線）',
     setup() {
       const VT_SCALE = 1.46;
       const VT_CX = 0, VT_CY = 35, VT_TMAX = 4, VT_VMAX = 40;
-      const plotW      = (900 / 1024) * GRAPH_W * VT_SCALE;
-      const plotH      = (526 / 640) * GRAPH_H * VT_SCALE;
-      const plotLeft   = VT_CX - GRAPH_W * VT_SCALE / 2 + (96 / 1024) * GRAPH_W * VT_SCALE;
-      const plotBottom = VT_CY + GRAPH_H * VT_SCALE / 2 - (554 / 640) * GRAPH_H * VT_SCALE;
+      const VTL = vtStaticLayout(gEmAuto());   // 余白は字の大きさから（drawVtGraphStatic と同じ。2026-10-20・板の塊 285）
+      const plotW      = (VTL.pw / G_TEX_W) * GRAPH_W * VT_SCALE;
+      const plotH      = (VTL.ph / G_TEX_H) * GRAPH_H * VT_SCALE;
+      const plotLeft   = VT_CX - GRAPH_W * VT_SCALE / 2 + (VTL.PL / G_TEX_W) * GRAPH_W * VT_SCALE;
+      const plotBottom = VT_CY + GRAPH_H * VT_SCALE / 2 - ((VTL.PT + VTL.ph) / G_TEX_H) * GRAPH_H * VT_SCALE;
 
       // 場面2から引き継ぐ速度矢印（場面2終端の位置・長さに合わせる）
       const targetXs = [0.5, 1.5, 2.5, 3.5].map(t => plotLeft + (t / VT_TMAX) * plotW);
@@ -2457,7 +2819,7 @@ const scenes = [
         const len   = speed * 0.15;
         const hLen  = Math.min(len * 0.25, 0.8);
         const hW    = Math.min(len * 0.15, 0.5);
-        const arrow = new THREE.ArrowHelper(
+        const arrow = new ChevronArrow(
           new THREE.Vector3(0, 1, 0),
           new THREE.Vector3(targetXs[vi], targetY, 0),
           len, pinkMat.color.getHex(), hLen, hW
@@ -2477,6 +2839,7 @@ const scenes = [
       // v-t グラフを即座に全表示
       const vtCanvasS3 = document.createElement('canvas');
       vtCanvasS3.width = 1024; vtCanvasS3.height = 640;
+      vtCanvasS3._gEm = VTL.em;
       drawVtGraphStatic(vtCanvasS3, { dotsAlpha: 1, lineAlpha: 1 });
       const vtTexS3 = new THREE.CanvasTexture(vtCanvasS3);
       vtTexS3.colorSpace = THREE.SRGBColorSpace;
@@ -2529,7 +2892,7 @@ const scenes = [
         const fullLen = (vTo - vFrom) / VT_VMAX * plotH;
         const headLen = Math.min(fullLen * 0.25, 0.5);
         const headW   = Math.min(fullLen * 0.15, 0.3);
-        const arrow   = new THREE.ArrowHelper(
+        const arrow   = new ChevronArrow(
           new THREE.Vector3(0, 1, 0),
           new THREE.Vector3(ax, ay, 0.03),
           0.001, 0xff8800, 0.001, headW
@@ -2557,20 +2920,22 @@ const scenes = [
     },
   },
   {
-    title: '等加速度運動（v-tグラフ）',
+    title: '等加速度運動（v-t グラフ）',
     setup() {
       const VT_SCALE = 1.46;
       const VT_CX = 0, VT_CY = 35, VT_TMAX = 4, VT_VMAX = 40;
-      const plotW      = (900 / 1024) * GRAPH_W * VT_SCALE;
-      const plotH      = (526 / 640) * GRAPH_H * VT_SCALE;
-      const plotLeft   = VT_CX - GRAPH_W * VT_SCALE / 2 + (96 / 1024) * GRAPH_W * VT_SCALE;
-      const plotBottom = VT_CY + GRAPH_H * VT_SCALE / 2 - (554 / 640) * GRAPH_H * VT_SCALE;
+      const VTL = vtStaticLayout(gEmAuto());   // 余白は字の大きさから（drawVtGraphStatic と同じ。2026-10-20・板の塊 285）
+      const plotW      = (VTL.pw / G_TEX_W) * GRAPH_W * VT_SCALE;
+      const plotH      = (VTL.ph / G_TEX_H) * GRAPH_H * VT_SCALE;
+      const plotLeft   = VT_CX - GRAPH_W * VT_SCALE / 2 + (VTL.PL / G_TEX_W) * GRAPH_W * VT_SCALE;
+      const plotBottom = VT_CY + GRAPH_H * VT_SCALE / 2 - ((VTL.PT + VTL.ph) / G_TEX_H) * GRAPH_H * VT_SCALE;
 
       // ── 場面3の最終状態を再現 ─────────────────────────────────────────
 
       // v-tグラフ（全表示）
       const vtCanvasS4 = document.createElement('canvas');
       vtCanvasS4.width = 1024; vtCanvasS4.height = 640;
+      vtCanvasS4._gEm = VTL.em;
       drawVtGraphStatic(vtCanvasS4, { dotsAlpha: 1, lineAlpha: 1 });
       const vtTexS4 = new THREE.CanvasTexture(vtCanvasS4);
       vtTexS4.colorSpace = THREE.SRGBColorSpace;
@@ -2618,14 +2983,14 @@ const scenes = [
         { ti: 3.5, vFrom: 24.5, vTo: 34.3 },
       ];
       const rowY  = plotBottom + plotH - 1.8; // グラフ上・右上
-      const rowXs = [3.5, 4.5, 5.5];         // 右寄り横一列（3本）
+      const rowXs = S4_ROW_XS;               // 右寄り横一列（3本。gAutoDepth も使うので、外の S4_ROW_XS に置いた）
       const rowArrowObjs = pinkDefs.map(({ ti, vFrom, vTo }, i) => {
         const ax      = plotLeft + (ti / VT_TMAX) * plotW;
         const ay      = plotBottom + (vFrom / VT_VMAX) * plotH;
         const fullLen = (vTo - vFrom) / VT_VMAX * plotH;
         const headLen = Math.min(fullLen * 0.25, 0.5);
         const headW   = Math.min(fullLen * 0.15, 0.3);
-        const arrow   = new THREE.ArrowHelper(
+        const arrow   = new ChevronArrow(
           new THREE.Vector3(0, 1, 0),
           new THREE.Vector3(ax, ay, 0.03),
           fullLen, 0xff8800, headLen, headW
@@ -2643,12 +3008,16 @@ const scenes = [
 
       // ── rowArrowAnim: ピンク矢印を右上へ移動 & v-tグラフを左へ ──────
       const fullLen = (9.8 / VT_VMAX) * plotH; // 各ピンク矢印の長さ（全て同じ）
+      // グラフを左へずらす量は s4Slide()（前は 4 の決め打ち。字を大きくしたので、窓のふちで字が切れない量にした。
+      //   窓の大きさが変わると fitAutoGraphView が合わせ直す。2026-10-20・板の塊 285）。いちばん少ない量は、グラフの右のはしが右の矢印の矢じりに 0.4 より近づかない量
+      _s4SlideMin = GRAPH_W * VT_SCALE / 2 - (rowXs[0] - Math.min(fullLen * 0.15, 0.3) - 0.4);
+      _s4Plane = vtPlaneS4; vtPlaneS4.userData.baseX = VT_CX;
       rowArrowAnim = {
         elapsed: 0, delay: 0.5, dur: 0.6,
         arrows: rowArrowObjs,
         vtPlane: vtPlaneS4,
         vtFromX: VT_CX,
-        vtToX:   VT_CX - 4,
+        vtToX:   VT_CX - s4Slide(gAutoDepth()),
         fadeMats: dottedLineMats,
         onComplete: () => {
           // 始点同士・終点同士をつなぐ水平点線
@@ -2710,10 +3079,12 @@ const scenes = [
                 tickMats.push(tMat);
               }
 
-              // ラベル（寸法線より右にずらして矢印と重ならないよう配置）
+              // ラベル（寸法線の右。矢印は寸法線の左なので重ならない）。1 字は場面の視点で窓の高さの 4 %。
+              // 字のある所の左のはしを、横の目盛りの右のはしから 1 字の LAB_GAP 倍の所に、高さのまん中を寸法線のまん中にそろえる（2026-10-20・板の塊 285）
               const label = makeDimLabel('g = 9.8 m/s²');
-              label.scale.set(3.5, 0.66, 1);
-              label.position.set(dimX + 2.5, yMid, 0.04);
+              const labEm = labEmAt(gAutoDepth());   // 札は z ＝ 0.04 の所だが、gAutoDepth と同じく z ＝ 0 の所として決める（そろえないと、窓の大きさが変わったときの奥行きが少しずれる）
+              putInkLabel(label, labEm, dimX + tickW / 2 + LAB_GAP * labEm, yMid, 0.04, 0, 0.5);
+              _s4Label = label;   // 窓の大きさが変わったとき、fitAutoGraphView がこの札の大きさのまま奥行きを解く
               scene.add(label);
               strobeMeshes.push(label);
 
@@ -2764,7 +3135,7 @@ const scenes = [
                     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false });
                     const sprite = new THREE.Sprite(mat);
                     sprite.renderOrder = 101;
-                    sprite.scale.set(5.5, 0.92, 1);
+                    sprite.scale.set(S4_CAP_W, 0.92, 1);
                     sprite.position.set(cx, rowY - 4.0, 0.04);
                     scene.add(sprite);
                     strobeMeshes.push(sprite);
@@ -2784,12 +3155,13 @@ const scenes = [
       // カメラをv-tグラフ視点へ（直接遷移した場合に備えて）
       viewTween = {
         startPos:    camera.position.clone(),
-        endPos:      new THREE.Vector3(VT_CX, VT_CY, 10),
+        endPos:      new THREE.Vector3(VT_CX, VT_CY, gAutoDepth()),
         startTarget: controls.target.clone(),
         endTarget:   new THREE.Vector3(VT_CX, VT_CY, 0),
         startTime:   nowSec(),
         dur:         0.5,
       };
+      _autoGraphZ = viewTween.endPos.z;   // 窓の大きさが変わったとき、fitAutoGraphView が合わせ直す
     },
   },
 ];
@@ -2836,6 +3208,10 @@ let _savedVtVisible  = false;
 let _savedYtVisible  = false;
 let _savedCamPos     = null;
 let _savedCamTarget  = null;
+// 解説の場面 1 がストロボと速度ベクトルを入れるので、入る前の状態を退避して、抜けたら戻す（2026-10-02。
+// 前は戻さず、抜けたあとボタンは切れて見えるのに中は入ったままで、ボタンを 1 回押しても入らなかった）
+let _savedStrobeMode = false;
+let _savedVelVecMode = false;
 
 // 自動シミュレーションモード用固定カメラ（4秒落下 y=0〜79 を収める）
 const AUTO_CAM_POS    = new THREE.Vector3(-2, 44, 82);
@@ -2849,12 +3225,17 @@ function enterAutoMode() {
   document.getElementById('volumeControl').style.display = 'none';
   document.getElementById('autoNav').style.display  = 'flex';
   document.getElementById('autoExit').style.display = 'block';
+  // 上バーのいちばん右の「全画面」は、右上に出る「✕ 通常に戻る」の下にならないよう、その幅だけ左へずらす（2026-10-16 塊 275）
+  const _fsBtn = document.getElementById('btnFullscreen');
+  if (_fsBtn) _fsBtn.style.marginRight = (document.getElementById('autoExit').offsetWidth + 8) + 'px';
   document.getElementById('btnAutoSim').classList.add('active');
   autoTimerEl.style.display = 'block';
   autoTimerEl.textContent = 't = 0.00 s';
   // グラフを退避して非表示
   _savedVtVisible = vtVisible;
   _savedYtVisible = ytVisible;
+  _savedStrobeMode = strobeMode;
+  _savedVelVecMode = velVecMode;
   if (vtVisible) { vtVisible = false; if (gGroup)   gGroup.visible   = false; document.getElementById('btnVtGraph').classList.remove('active'); }
   if (ytVisible) { ytVisible = false; if (ytGroup)  ytGroup.visible  = false; document.getElementById('btnYtGraph').classList.remove('active'); }
   // カメラを退避して自動モード専用視点へ
@@ -2876,6 +3257,8 @@ function exitAutoMode() {
   document.getElementById('volumeControl').style.display = '';
   document.getElementById('autoNav').style.display  = 'none';
   document.getElementById('autoExit').style.display = 'none';
+  const _fsBtn = document.getElementById('btnFullscreen');
+  if (_fsBtn) _fsBtn.style.marginRight = '';   // 「✕ 通常に戻る」を隠したので、いちばん右へもどす
   document.getElementById('btnAutoSim').classList.remove('active');
   autoTimerEl.style.display = 'none';
   // グラフを復元
@@ -2883,6 +3266,11 @@ function exitAutoMode() {
   ytVisible = _savedYtVisible;
   if (gGroup)  { gGroup.visible  = vtVisible; document.getElementById('btnVtGraph').classList.toggle('active', vtVisible); }
   if (ytGroup) { ytGroup.visible = ytVisible; document.getElementById('btnYtGraph').classList.toggle('active', ytVisible); }
+  // ストロボと速度ベクトルを、入る前の状態に戻す（ボタンの見た目もそろえる）
+  strobeMode = _savedStrobeMode;
+  velVecMode = _savedVelVecMode;
+  document.getElementById('btnStrobe').classList.toggle('active', strobeMode);
+  document.getElementById('btnVelVec').classList.toggle('active', velVecMode);
   // カメラを復元
   if (_savedCamPos) {
     camera.position.copy(_savedCamPos);

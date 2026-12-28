@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,22 +62,26 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 2026-10-07 に本人「作るときはシミュレーションとメニューを最初に繋げてから作ってください。」で、中身を作る前につないだ（説明の字は、作り終えたら中身に合わせて書き直す） -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/gas-laws.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/gas-laws.html"> に戻し、desc を「気体の圧力・ボイルの法則・シャルルの法則・ボイル・シャルルの法則・理想気体の状態方程式」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">気体の法則</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/gas-molecules.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/gas-molecules.html"> に戻し、desc を「分子の運動と圧力・平均運動エネルギーと絶対温度・二乗平均速度」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">気体分子の運動</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/gas-changes.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/gas-changes.html"> に戻し、desc を「内部エネルギー・熱力学第一法則・定積・定圧・等温・断熱変化・モル比熱・熱機関と熱効率」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">気体の状態変化</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">エネルギーの移り変わり</div>
-      <div class="desc">準備中</div>
-    </a>
+    <!-- 「エネルギーの移り変わり」のカードは、2026-10-07 に本人「シミュレーションを作るほどの内容でもなかったのでこれはなくしたいと思います。メニューからも消してほしいです。」で消した -->
   </div>
   <div id="soonToast">準備中です</div>
   <script>

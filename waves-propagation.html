@@ -54,6 +54,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -70,18 +77,18 @@
       <div class="desc">（3Dボード）教師が物体を配置して説明できる土台</div>
     </a>
 
-    <a class="card" href="units/sine-wave.html">
+    <!-- 右上のオレンジの丸は、2026-10-08 に本人「正弦波の式はもう終わったので取り除いてください。」で外した（微調整が終わった印） -->
+    <!-- カードを押すと、はじめに「式の導き方」（units/sine-wave-derive.html）を開く（2026-11-26 本人「「式の導き方」を「正弦波の式」シミュレーションのデフォルトにしてください。」）。「正弦波の式」（units/sine-wave.html）へは、上のバーのボタンで行く -->
+    <a class="card" href="units/sine-wave-derive.html">
       <div class="title">正弦波の式</div>
       <div class="desc">y=Asin(… ) と位相・周期・波長の関係</div>
     </a>
 
-    <!-- 波の伝わり方は準備中にしてある（2026-09-14）。中身は units/wave-propagation.html にそのまま残っている。
-         元に戻すときは、この下の 1 行を
-         <a class="card" href="units/wave-propagation.html">
-         に戻し、desc を「（3Dボード）波の伝わり方を視覚的に確認できる土台」に戻すだけ -->
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 波の伝わり方は 2026-09-14 から準備中にしていた。2026-10-06 にゼロから作り直し、2026-10-07 に本人「全てメニューにつないでください」でつないだ -->
+    <!-- 右上のオレンジの丸は、2026-10-11 に本人「では、波の伝わり方のメニューのオレンジの丸を消してください」で外した（微調整が終わった印） -->
+    <a class="card" href="units/wave-propagation.html">
       <div class="title">波の伝わり方</div>
-      <div class="desc">準備中</div>
+      <div class="desc">波の重ねあわせ・反射と定在波・ホイヘンスの原理・波の干渉・回折</div>
     </a>
   </div>
   <div id="soonToast">準備中です</div>

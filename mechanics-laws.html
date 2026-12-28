@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,27 +62,30 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">力とその働き</div>
+    <!-- 教科書の 6 つの節を 4 つのシミュにまとめて、1 つのシミュに 1 枚のカードにした（2026-10-26 本人「…いくつかのシミュレーションを統合…して作ってもいいんじゃないかな？…判断してほしいです。」
+         「統合に伴うメニューのボタンの変更はあなたに任せます。」。わけは dev\notes\mechanics\00_overview_design.md）。
+         「力とその働き」「力のつり合い」→ 力とつり合い、「運動の法則」「摩擦を受ける運動」→ 運動の法則と摩擦。前は 6 枚の準備中のカード。丸は本人の微調整が済むまで残す -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/force-equilibrium.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/force-equilibrium.html"> に戻し、desc を「ばねの弾性力（F-x 図）・力の合成・分解・力のつりあい（力の三角形）・作用と反作用（押しあう 2 人・机の上の本）」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
+      <div class="title">力とつり合い</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">力のつり合い</div>
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/motion-laws.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/motion-laws.html"> に戻し、desc を「力と加速度（ストロボ・v-t 図・a-F 図）・慣性の法則・静止摩擦力と動摩擦力（f-F 図）・斜面と摩擦角・2 物体の運動方程式」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
+      <div class="title">運動の法則と摩擦</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">運動の法則</div>
-      <div class="desc">準備中</div>
-    </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">摩擦を受ける運動</div>
-      <div class="desc">準備中</div>
-    </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/fluid-force.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/fluid-force.html"> に戻し、desc を「水圧の向きと深さ（ゴム膜を張った筒・容器の形）・浮力（ばねはかりとケース・押しのけた水）・空気の抵抗と終端速度（v-t 図・真空中）」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">液体や気体から受ける力</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/rigid-body.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/rigid-body.html"> に戻し、desc を「力のモーメント（スパナ・うでの長さ・偶力）・棒のつりあい（支点・ばねはかり）・重心（板をつるす）・傾きと転倒」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">剛体に働く力のつり合い</div>
       <div class="desc">準備中</div>
     </a>

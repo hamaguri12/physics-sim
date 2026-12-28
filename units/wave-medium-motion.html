@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>波と媒質の運動（授業用）｜3Dボード</title>
+  <title>波と媒質の運動（授業用）｜3D ボード</title>
   <style>
     :root{
       --bg:#ffffff;
@@ -246,11 +246,229 @@
       <a class="btn" href="../index.html">ホーム</a>
       <button class="btn active" id="tabWaveDisplay">波の表し方</button>
       <button class="btn" id="tabTransverse">横波と縦波</button>
+      <!-- 押すと、ブラウザのタブ・アドレスの帯とタスクバーを隠して、シミュだけを画面いっぱいに出す。いちばん右に寄せる（2026-10-16 本人「…シミュレーションだけの全画面にできる機能が欲しいです。」） -->
+      <!-- LASER:BTN 上バーの「レーザー」：押すかキー L で、カーソルを光る赤い点（動かすと短い光の尾が残る）に切りかえる。全画面のすぐ左（2026-10-18 本人「光の尾が付くタイプで実装してください。」。正典は dev\laser\laser_btn.html） -->
+      <button class="btn" id="btnLaser" type="button" style="margin-left:auto;order:98;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="#e5322d" stroke-opacity=".45" stroke-width="1.6"/><circle cx="8" cy="8" r="3.2" fill="#e5322d"/></svg><span>レーザー</span></button>
+      <button class="btn" id="btnFullscreen" type="button" style="margin-left:auto;order:99;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="ブラウザのタブやタスクバーを隠して、シミュレーションだけを画面いっぱいに出します（Esc キーでも戻せます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg><span>全画面</span></button>
     </div>
+    <script>
+      // 上バーの「全画面」の動き。iframe の中（落体の 2 画面など）と、全画面にできない所では、ボタンを出さない
+      // 全画面のあいだは字を「全画面を終了」に変える。Esc キーやほかのページへ移ってブラウザが全画面を終えたときも、字を戻す
+      (function () {
+        var b = document.getElementById('btnFullscreen');
+        if (!b) return;
+        var de = document.documentElement;
+        var can = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+        if (window.self !== window.top || !can || !(de.requestFullscreen || de.webkitRequestFullscreen)) { b.style.display = 'none'; return; }
+        var isOn = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+        var ICON_ON = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>';
+        var ICON_OFF = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.5v4h-4M10.5 1.5v4h4M14.5 10.5h-4v4M1.5 10.5h4v4"/></svg>';
+        var sync = function () {
+          var on = isOn();
+          b.innerHTML = (on ? ICON_OFF : ICON_ON) + '<span>' + (on ? '全画面を終了' : '全画面') + '</span>';
+          b.title = on ? 'もとの画面（ブラウザのタブやタスクバーが見える画面）に戻します' : 'ブラウザのタブやタスクバーを隠して、シミュレーションだけを画面いっぱいに出します（Esc キーでも戻せます）';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        };
+        b.addEventListener('click', function () {
+          var p = null;
+          try {
+            if (isOn()) p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            else p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+          } catch (e) { p = null; }
+          if (p && p.catch) p.catch(function () {});   // ブラウザが断ったとき（押していないなど）は何もしない
+          b.blur();   // 押したあとの Space・Enter で、もう一度押したことにならないように
+        });
+        document.addEventListener('fullscreenchange', sync);
+        document.addEventListener('webkitfullscreenchange', sync);
+        sync();
+      })();
+    </script>
+<!-- LASER:START 上バーの「レーザー」の見た目と動き（正典は dev\laser\laser_part.html。2026-10-18 本人「光の尾が付くタイプで実装してください。」） -->
+<style>
+  /* レーザーのあいだは、ページのどこでもふつうのカーソルを隠す（光る点が代わり） */
+  html.laser-on, html.laser-on *{cursor:none !important}
+  /* レーザーのボタンを右へ寄せ（margin-left:auto）、全画面のボタンはそのすぐ右に並べる。
+     ヘルプのあるページでは「？ 使い方」がふたつのあいだに差しこまれる（見た目の並びは order で左へ行く）ので、すぐ後ろ（+）ではなく、あとにある（~）全画面に当てる */
+  #btnLaser ~ #btnFullscreen{margin-left:0 !important}
+</style>
+<script>
+  // 上バーの「レーザー」の動き。押すかキー L（Ctrl などと一緒のときと、字を打つ欄の中では効かない）で、光る赤い点と、動かすと短く残る光の尾を出す・消す。
+  // 点と尾は、画面いっぱいの透明な画用紙（押した物は下の物へ通す）に描くので、押す・引きずるはそのまま効く。
+  // iframe の中（落体の 2 画面・重力マップ）では、ボタンを出さずに、指の位置とキーを親へ送り、親が続けて描く（親から出す・消すを受けとって、ふつうのカーソルを隠す）
+  (function () {
+    var NS = 'physLaser';
+    // 見た目の数（CSS の px と、尾が消えるまでの ms。点は映した画面でも目立つ大きさ）。
+    // 尾は、残る時間（TRAIL_MS）と長さの上限（TRAIL_LEN：素早く動かしても伸びないように）の両方で短くする（2026-10-18 本人「尾がちょっと長いです。短くしてください」。前は 320 ms で、長さの上限は無かった）
+    var CORE_R = 8, GLOW_R = 24, TRAIL_W = 14, TRAIL_MS = 200, TRAIL_LEN = 160;
+    var TYPING = { text: 1, search: 1, email: 1, password: 1, url: 1, tel: 1, number: 1 };
+    var inFrame = window.self !== window.top;
+    var de = document.documentElement, btn = document.getElementById('btnLaser');
+    var on = false, last = null, cur = null, pts = [], srcWin = null;
+    var cv = null, ctx = null, W = 0, H = 0, raf = 0, holdNow = 0;
+    function post(win, m) { try { win.postMessage(m, '*'); } catch (e) {} }
+    function allFrames() { return document.getElementsByTagName('iframe'); }
+    function frameOf(win) { var f = allFrames(); for (var i = 0; i < f.length; i++) if (f[i].contentWindow === win) return f[i]; return null; }
+    function broadcast() { var f = allFrames(); for (var i = 0; i < f.length; i++) if (f[i].contentWindow) post(f[i].contentWindow, { ns: NS, k: 'state', on: on }); }
+    // 画用紙の大きさは、窓の大きさと画面の拡大率から決める（画用紙の属性を読んで決めない：CLAUDE.md §8-19）
+    function size() {
+      if (!cv) return;
+      var dpr = Math.min(3, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      kick();
+    }
+    function ensureCanvas() {
+      if (cv) return;
+      cv = document.createElement('canvas');
+      cv.id = 'laserCanvas';
+      cv.setAttribute('aria-hidden', 'true');
+      cv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000';
+      document.body.appendChild(cv);
+      ctx = cv.getContext('2d');
+      size();
+    }
+    // 尾：古い点ほど細くした帯（点の並びの左右に幅を取った多角形）を、古い端から新しい端へ濃くなる赤で塗る。点：まわりの光・赤い芯・白っぽい中心
+    function draw() {
+      raf = 0;
+      if (inFrame || !on || !ctx) return;
+      var now = holdNow || performance.now();
+      while (pts.length && now - pts[0].t > TRAIL_MS) pts.shift();
+      // いちばん新しい点からの道のり。TRAIL_LEN より先の点は捨てる
+      var dist = [], acc = 0;
+      for (var m = pts.length - 1; m >= 0; m--) {
+        if (m < pts.length - 1) acc += Math.hypot(pts[m + 1].x - pts[m].x, pts[m + 1].y - pts[m].y);
+        dist[m] = acc;
+      }
+      var cut = 0;
+      while (cut < pts.length - 1 && dist[cut] > TRAIL_LEN) cut++;
+      if (cut) { pts.splice(0, cut); dist.splice(0, cut); }
+      ctx.clearRect(0, 0, W, H);
+      var n = pts.length;
+      if (n >= 2) {
+        var L = [], R = [];
+        for (var i = 0; i < n; i++) {
+          var p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+          var tx = b.x - a.x, ty = b.y - a.y, tl = Math.hypot(tx, ty) || 1;
+          // 古い点ほど・新しい点から遠い点ほど細くする（時間と長さの、細くなるほうに合わせる）
+          var f = Math.max(0, Math.min(1 - (now - p.t) / TRAIL_MS, 1 - dist[i] / TRAIL_LEN)), w = TRAIL_W * (0.15 + 0.85 * f) / 2;
+          L.push(p.x - ty / tl * w, p.y + tx / tl * w);
+          R.push(p.x + ty / tl * w, p.y - tx / tl * w);
+        }
+        var p0 = pts[0], pn = pts[n - 1];
+        var g = ctx.createLinearGradient(p0.x, p0.y, pn.x, pn.y);
+        g.addColorStop(0, 'rgba(255,40,40,0)');
+        g.addColorStop(1, 'rgba(255,40,40,0.6)');
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,30,30,0.8)'; ctx.shadowBlur = 8;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(L[0], L[1]);
+        for (var j = 2; j < L.length; j += 2) ctx.lineTo(L[j], L[j + 1]);
+        for (var k = R.length - 2; k >= 0; k -= 2) ctx.lineTo(R[k], R[k + 1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      if (cur) {
+        var gl = ctx.createRadialGradient(cur.x, cur.y, 0, cur.x, cur.y, GLOW_R);
+        gl.addColorStop(0, 'rgba(255,50,50,0.85)');
+        gl.addColorStop(0.35, 'rgba(255,40,40,0.45)');
+        gl.addColorStop(1, 'rgba(255,40,40,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cur.x, cur.y, GLOW_R, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff2a2a'; ctx.beginPath(); ctx.arc(cur.x, cur.y, CORE_R, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,236,236,0.95)'; ctx.beginPath(); ctx.arc(cur.x, cur.y, CORE_R * 0.38, 0, Math.PI * 2); ctx.fill();
+      }
+      if (pts.length >= 2 && !holdNow) raf = requestAnimationFrame(draw);   // 尾が消えきるまで描き続ける（止まっているあいだは描かない）
+    }
+    function kick() { if (!inFrame && on && ctx && !raf) raf = requestAnimationFrame(draw); }
+    // 指の位置を受けとる（iframe の中なら、親へ送る。親の窓の画面の位置にするのは、受けとった親）
+    function feed(x, y, type, ptype, src) {
+      last = { x: x, y: y };
+      if (!on) return;
+      if (inFrame) { post(window.parent, { ns: NS, k: 'ptr', t: type, x: x, y: y, pt: ptype }); return; }
+      srcWin = src || null;
+      if (type === 'pointerup' || type === 'pointercancel') { if (ptype === 'touch') cur = null; kick(); return; }   // 指で触れる画面では、離すと点を消す
+      cur = { x: x, y: y };
+      var t = holdNow || performance.now(), q = pts[pts.length - 1];
+      if (!q || Math.abs(q.x - x) + Math.abs(q.y - y) > 0.5) pts.push({ x: x, y: y, t: t });
+      else q.t = t;
+      if (pts.length > 240) pts.splice(0, pts.length - 240);
+      kick();
+    }
+    function setOn(v) {
+      on = !!v;
+      de.classList.toggle('laser-on', on);
+      if (btn) {
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? 'ふつうのカーソルに戻します（L キーでも戻せます）' : 'カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）';
+      }
+      if (!inFrame) {
+        if (on) { ensureCanvas(); cv.style.display = ''; pts = []; cur = last ? { x: last.x, y: last.y } : null; kick(); }
+        else if (cv) { cv.style.display = 'none'; pts = []; cur = null; ctx.clearRect(0, 0, W, H); }
+      }
+      broadcast();
+    }
+    function isLaserKey(e) {
+      if ((e.key !== 'l' && e.key !== 'L') || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing) return false;
+      var t = e.target, tag = t && t.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return false;
+      if (tag === 'INPUT' && TYPING[String(t.type || 'text').toLowerCase()]) return false;
+      return true;
+    }
+    function onPtr(e) { feed(e.clientX, e.clientY, e.type, e.pointerType || 'mouse', null); }
+    window.addEventListener('pointermove', onPtr, true);
+    window.addEventListener('pointerdown', onPtr, true);
+    window.addEventListener('pointerup', onPtr, true);
+    window.addEventListener('pointercancel', onPtr, true);
+    // 窓の外へ出たら点を消す（iframe の中なら親へ知らせる。親は、その iframe から来た指のときだけ消す）
+    de.addEventListener('mouseleave', function () {
+      if (!on) return;
+      if (inFrame) post(window.parent, { ns: NS, k: 'leave' });
+      else if (!srcWin) { cur = null; kick(); }
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!isLaserKey(e)) return;
+      e.preventDefault();
+      if (inFrame) post(window.parent, { ns: NS, k: 'toggle' }); else setOn(!on);
+    }, true);
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.ns !== NS) return;
+      if (inFrame && ev.source === window.parent && d.k === 'state') { setOn(!!d.on); return; }
+      var fr = frameOf(ev.source);
+      if (!fr) return;   // 自分の iframe からのものだけ受けとる
+      if (d.k === 'ask') { post(ev.source, { ns: NS, k: 'state', on: on }); return; }
+      if (d.k === 'toggle') { if (inFrame) post(window.parent, { ns: NS, k: 'toggle' }); else setOn(!on); return; }
+      if (d.k === 'leave') { if (inFrame) post(window.parent, { ns: NS, k: 'leave' }); else if (srcWin === ev.source) { cur = null; kick(); } return; }
+      if (d.k === 'ptr') { var r = fr.getBoundingClientRect(); feed(r.left + fr.clientLeft + d.x, r.top + fr.clientTop + d.y, d.t, d.pt, ev.source); }
+    });
+    if (btn) {
+      if (inFrame) btn.style.display = 'none';
+      else btn.addEventListener('click', function (e) {
+        if (e.clientX || e.clientY) last = { x: e.clientX, y: e.clientY };
+        setOn(!on);
+        btn.blur();   // 押したあとの Space・Enter で、もう一度押したことにならないように
+      });
+    }
+    window.addEventListener('resize', size);
+    if (inFrame) post(window.parent, { ns: NS, k: 'ask' });   // 親がもうレーザーを出していたら、受けとる
+    // 検査と写真の台本のための口（hold：時刻を止めて、尾を描き残す。drawNow：次のコマを待たずに、その場で描く。検査の同期の部分では、本物のコマが回らないため）
+    window._laser = {
+      isOn: function () { return on; }, set: setOn, feed: feed, canvas: function () { return cv; },
+      hold: function (t) { holdNow = t || 0; kick(); },
+      drawNow: function () { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(); },
+      state: function () { return { on: on, cur: cur, n: pts.length, W: W, H: H }; }
+    };
+  })();
+</script>
+<!-- LASER:END -->
 
     <!-- 左サイドバー：道具箱 -->
     <aside class="sidebar" id="toolboxPanel">
-      <button id="toolboxToggle" class="toolboxToggle" type="button" aria-expanded="false">＞</button>
+      <button id="toolboxToggle" class="toolboxToggle" type="button" aria-expanded="true">＜</button>
 
       <div id="toolboxScroll">
       <div id="sidebarWaveDisplay">
@@ -294,7 +512,7 @@
 
         <p class="groupTitle">グラフ</p>
         <div class="row">
-          <button class="btn" id="toolGraph">y-tグラフ</button>
+          <button class="btn" id="toolGraph">y-t グラフ</button>
         </div>
 
 
@@ -305,7 +523,7 @@
         </div>
 
         <div class="row">
-          <button class="btn" id="toolGraph2">y-xグラフ</button>
+          <button class="btn" id="toolGraph2">y-x グラフ</button>
         </div>
 
         <div id="graphBtnGroup2" class="sub-btn-group" style="max-height:0;overflow:hidden;transition:max-height 0.35s ease">
@@ -330,8 +548,8 @@
       <div class="group">
         <p class="groupTitle">視点</p>
         <div class="row">
-          <button class="btn" id="viewXY">XY視点（正面）</button>
-          <button class="btn" id="viewYZ">YZ視点（横）</button>
+          <button class="btn" id="viewXY">XY 視点（正面）</button>
+          <button class="btn" id="viewYZ">YZ 視点（横）</button>
         </div>
       </div>
 
@@ -406,7 +624,7 @@
         <div class="group">
           <p class="groupTitle">視点</p>
           <div class="row">
-            <button class="btn" id="btnViewTopDown">真上（XZ平面）</button>
+            <button class="btn" id="btnViewTopDown">真上（XZ 平面）</button>
           </div>
         </div>
 
@@ -418,37 +636,46 @@
     <div class="help">
       <b>操作</b>：ドラッグ＝視点回転／ホイール＝ズーム／右ドラッグ＝平行移動<br>
       <b>配置</b>：地面（格子）をクリック<br>
-      <b>移動</b>：選択モード→物体クリック→矢印で移動（Yは固定）
+      <b>移動</b>：選択モード→物体クリック→矢印で移動（Y は固定）
     </div>
   </div>
 
   <div id="errOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:99999;padding:24px;overflow:auto;">
     <div style="background:#1a0808;border:2px solid #cc3333;border-radius:10px;padding:18px;max-width:820px;margin:auto;color:#ffcccc;font-family:monospace;font-size:12px;">
       <div style="color:#ff5555;font-size:14px;font-weight:bold;margin-bottom:10px;">⚠ JavaScript Error</div>
-      <pre id="errMsg" style="white-space:pre-wrap;word-break:break-all;margin:0;"></pre>
+      <pre id="errMsg" style="white-space:pre-wrap;word-break:break-all;margin:0;"></pre><div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end;font-family:sans-serif"><button type="button" data-err-act="close" style="padding:6px 16px;border-radius:8px;border:1px solid #cc3333;background:#2a1010;color:#ffcccc;font-size:13px;cursor:pointer">閉じる</button><button type="button" data-err-act="reload" style="padding:6px 16px;border-radius:8px;border:1px solid #cc3333;background:#cc3333;color:#ffffff;font-size:13px;cursor:pointer">読み直す</button></div>
     </div>
   </div>
   <script>
-  window.addEventListener('error', (e) => {
-    const el = document.getElementById('errOverlay');
-    const msg = document.getElementById('errMsg');
-    if (el && msg) {
+  // JS のエラーを画面に出す（授業中に黙って止まらないように）。幕には「閉じる」「読み直す」がある（2026-10-05 本人「おすすめでなおしてください」）。
+  // 「閉じる」のあとは、同じ文の誤りでは幕を出し直さない（毎コマ出る誤りでも、閉じれば授業を続けられる）。ちがう文の誤りが出たら、また幕を出す
+  (function () {
+    var shown = Object.create(null), closed = Object.create(null);
+    function showErr(key, text) {
+      var el = document.getElementById('errOverlay'), msg = document.getElementById('errMsg');
+      if (!el || !msg || closed[key]) return;
+      if (!shown[key]) { shown[key] = true; msg.textContent += text + '\n\n'; }
       el.style.display = 'block';
-      msg.textContent += (e.message || 'Unknown error') + '\n' +
-        (e.filename ? '  at ' + e.filename + ':' + e.lineno + ':' + e.colno + '\n' : '') +
-        (e.error?.stack ? e.error.stack : '') + '\n\n';
     }
-  });
-  window.addEventListener('unhandledrejection', (e) => {
-    const el = document.getElementById('errOverlay');
-    const msg = document.getElementById('errMsg');
-    if (el && msg) {
-      el.style.display = 'block';
-      msg.textContent += 'Unhandled Promise rejection:\n' +
-        (e.reason?.message || String(e.reason) || 'Unknown') + '\n' +
-        (e.reason?.stack || '') + '\n\n';
-    }
-  });
+    window.addEventListener('error', function (e) {
+      var m = e.message || 'Unknown error';
+      showErr('e:' + m + '@' + (e.filename || '') + ':' + e.lineno, m + '\n' + (e.filename ? '  at ' + e.filename + ':' + e.lineno + ':' + e.colno + '\n' : '') + (e.error && e.error.stack ? e.error.stack : ''));
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e.reason, m = (r && r.message) || String(r) || 'Unknown';
+      showErr('r:' + m, 'Unhandled Promise rejection:\n' + m + '\n' + ((r && r.stack) || ''));
+    });
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-err-act]') : null;
+      if (!b) return;
+      if (b.getAttribute('data-err-act') === 'reload') { location.reload(); return; }
+      for (var k in shown) closed[k] = true;
+      shown = Object.create(null);
+      var el = document.getElementById('errOverlay'), msg = document.getElementById('errMsg');
+      if (msg) msg.textContent = '';
+      if (el) el.style.display = 'none';
+    });
+  })();
   </script>
   <script type="module">
     const GRID_STEP = 1; // 1マス分（必要なら 0.5 や 2 に変更）
@@ -481,6 +708,85 @@
     controls.dampingFactor = 0.08;
     controls.target.set(0, 0.5, 0);
     controls.zoomToCursor = true;
+
+    // ===== 字の札（2026-10-20・板の塊 285。型 B：電磁気の 3 次元のページと同じ決め。設計は dev\notes\textsize_design.md）=====
+    // 本人（塊 282）「シミュレーション内の文字（変位ｙ、位置ｘ、1/2Tなど）すべてが小さすぎて教室で授業をするとなると後ろの方の子が見えなくなります。…」→（塊 285・10-20）
+    // 「全体的にいい感じだったのでこの方針のままのこりを進めてください。…」。札の 1 字は、見る向きの行き先（はじめの見る所・XY 視点・YZ 視点・真上）のカメラ labRefCam で、
+    // 窓の高さの LAB_EM_FRAC（軸の名前は名前の札で LAB_NAME_K 倍）。手で寄る・引く・回すときは札の世界の大きさを変えない（札も図の一部として、図と一緒に大きく・小さくなる）。
+    // 前（〜10-20）は、グラフの軸の名前（変位 y・時間 t・位置 x）をグラフの画用紙に 32 px で描き、縦波の軸の名前（位置X・変位Y）は世界の大きさを決め打ちにした札で、
+    // はじめの見る所で 1 字が窓の高さの約 1〜4 %（見る向きの近さでばらばら）だった
+    const MATH_FONT = '"Times New Roman", Times, serif';
+    const JP_FONT = '"Yu Gothic", "Meiryo", system-ui, sans-serif';
+    function tokFont(tk, px) { return (tk.it ? 'italic ' : '') + 'bold ' + px + 'px ' + (tk.jp ? JP_FONT : MATH_FONT); }
+    function tokensWidth(ctx, toks, px) { let w = 0; for (const tk of toks) { ctx.font = tokFont(tk, px); w += ctx.measureText(tk.s).width; } return w; }
+    function drawTokens(ctx, toks, x, yMid, px, color) {
+      for (const tk of toks) { ctx.font = tokFont(tk, px); ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(tk.s, x, yMid); x += ctx.measureText(tk.s).width; }
+      return x;
+    }
+    // 字の形に沿った太い縁（線や物が字の上を横切っても、字のまわりで線が切れて見えるように。電磁気のページと同じ）
+    function strokeTokens(ctx, toks, x, yMid, px, color, lw) {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = lw;
+      for (const tk of toks) { ctx.font = tokFont(tk, px); ctx.textBaseline = 'middle'; ctx.strokeText(tk.s, x, yMid); x += ctx.measureText(tk.s).width; }
+      ctx.restore();
+      return x;
+    }
+    // 札の画用紙：字の左右に 1 字の 0.25 倍の余白、高さは 1 字の 1.5 倍で、字はまん中（電磁気のページと同じ形）
+    function labelTexture(toks, color, px, halo) {
+      const c = document.createElement('canvas'), ctx = c.getContext('2d');
+      const W = Math.ceil(tokensWidth(ctx, toks, px) + px * 0.5), H = Math.ceil(px * 1.5);
+      c.width = W; c.height = H;
+      ctx.lineJoin = 'round';
+      ctx.save(); ctx.shadowColor = halo; ctx.shadowBlur = px * 0.18;
+      for (let k = 0; k < 3; k++) drawTokens(ctx, toks, px * 0.25, H / 2, px, halo);
+      ctx.restore();
+      strokeTokens(ctx, toks, px * 0.25, H / 2, px, halo, px * 0.3);
+      drawTokens(ctx, toks, px * 0.25, H / 2, px, color);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;   // 縮めた画用紙（ミップマップ）を使わない（小さい画面で細い字が淡く見えないように）
+      return { tex, W, H };
+    }
+    const LAB_EM_FRAC = 0.04, LAB_NAME_K = 1.1, LAB_TEX_PX = 128;
+    const T_ = (s, it = true) => ({ s, it });
+    const J_ = s => ({ s, it: false, jp: true });
+    const PX_LABELS = [];
+    // 札（Sprite。いつも線や物の手前に描く）。name：名前の札（軸の名前。1 字を LAB_NAME_K 倍）。cx・cy：札の center（置き場所から札をどちらへ伸ばすか）
+    function makeLabel(toks, { color = '#1a2040', name = false, cx = 0.5, cy = 0.5 } = {}) {
+      const lt = labelTexture(toks, color, LAB_TEX_PX, '#ffffff');
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lt.tex, transparent: true, depthWrite: false, depthTest: false }));
+      sp.renderOrder = 1000; sp.center.set(cx, cy);
+      sp.scale.set(lt.W / lt.H, 1, 1);
+      sp.userData.lab = { k: name ? LAB_NAME_K : 1, asp: lt.W / lt.H, key: JSON.stringify(toks) };
+      PX_LABELS.push(sp);
+      return sp;
+    }
+    // 札の大きさを決める見る所（見る向きの行き先：pos から target を見る）。窓の大きさが変わったら、見る所の画角だけを合わせ直す（resize）
+    const labRefCam = new THREE.PerspectiveCamera();
+    let labRefSet = false;
+    function setLabRef(pos, target) {
+      labRefCam.copy(camera); labRefCam.position.copy(pos); labRefCam.up.set(0, 1, 0); labRefCam.lookAt(target);
+      labRefCam.updateProjectionMatrix(); labRefCam.updateMatrixWorld(); labRefSet = true;
+    }
+    const _lv = new THREE.Vector3(), _lsc = new THREE.Vector3();
+    // 毎コマ：見る所 labRefCam から札の所までの近さで、1 字（画用紙の高さの 1/1.5）を窓の高さの LAB_EM_FRAC にする（親の世界の大きさの倍率は割り戻す）。
+    // 場面から外れた札（消したグラフの写し・消した縦波の軸）は、一覧から外す
+    function sizeLabels() {
+      const Ht = window.innerHeight, rc = labRefSet ? labRefCam : camera, k = 2 * Math.tan(rc.fov * Math.PI / 360) / Ht;
+      rc.updateMatrixWorld();
+      for (let i = PX_LABELS.length - 1; i >= 0; i--) {
+        const sp = PX_LABELS[i];
+        let root = sp, vis = true;
+        while (root.parent) { if (!root.visible) vis = false; root = root.parent; }
+        if (root !== scene) { PX_LABELS.splice(i, 1); sp.material.map?.dispose(); sp.material.dispose(); continue; }
+        if (!vis || !sp.visible) continue;
+        sp.getWorldPosition(_lv); _lv.applyMatrix4(rc.matrixWorldInverse);
+        const L = sp.userData.lab, hW = 1.5 * LAB_EM_FRAC * Ht * L.k * Math.max(0.1, -_lv.z) * k;
+        sp.parent.getWorldScale(_lsc);
+        sp.scale.set(hW * L.asp / _lsc.x, hW / _lsc.y, 1);
+      }
+    }
+    setLabRef(camera.position, controls.target);   // はじめの見る所
 
     // ライト
     scene.add(new THREE.AmbientLight(0xffffff, 1.0));
@@ -543,6 +849,8 @@
       const d = obj.userData.circ;
       if (!d) return;
       d.active = false;
+      // もう止まっているときは、止まっていた時間を足さない（足すと、次に動かしたとき形が飛ぶ。2026-10-02）
+      if (!sharedCirc.active) return;
       sharedCirc.frozenElapsed += nowSec() - sharedCirc.startTime;
       sharedCirc.active = false;
     }
@@ -555,6 +863,8 @@
       // frozenElapsed・startTheta はそのまま維持して続きから再開
     }
     function stopSharedCirc(){
+      // もう止まっているときは何もしない（止まっていた時間まで足してしまうため。2026-10-02）
+      if (!sharedCirc.active) return;
       // 停止時までの経過時間を累積保存
       sharedCirc.frozenElapsed += nowSec() - sharedCirc.startTime;
       sharedCirc.active = false;
@@ -636,6 +946,7 @@
       // 原点基準（球の位置に依存しない）
       const endTarget = new THREE.Vector3(0, sharedY, 0);
       const endPos = endTarget.clone().add(dir.multiplyScalar(dist));
+      setLabRef(endPos, endTarget);   // 札の大きさは、この見る向きの行き先で決める（2026-10-20 から）
 
       applyViewMode(mode);
 
@@ -1274,30 +1585,8 @@
       ctx.lineTo(xRight - AW, yZero + AH);
       ctx.closePath(); ctx.fill();
 
-      // ===== ラベル =====
-      ctx.fillStyle = 'rgba(20, 20, 20, 0.92)';
-      ctx.font = '32px system-ui, -apple-system, sans-serif';
-
-      // キャンバスと3Dパネルのアスペクト比ずれを補正（縦方向を伸ばす）
-      const textScaleY = (graphCanvas.height * GRAPH_WIDTH) / (graphCanvas.width * GRAPH_HEIGHT);
-
-      // 縦軸「変位 y」
-      ctx.save();
-      ctx.translate(5, yTop - 4);
-      ctx.scale(1, textScaleY);
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText('変位 y', 0, 0);
-      ctx.restore();
-
-      // 横軸「時間 t」
-      ctx.save();
-      ctx.translate(xRight + 7, yZero);
-      ctx.scale(1, textScaleY);
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('時間 t', 0, 0);
-      ctx.restore();
+      // 軸の名前（変位 y・時間 t）は、画用紙に描かずに、軸の矢印の先のそばの字の札にする（下の addGraphAxisLabels。2026-10-20 から。
+      // 前はここで 32 px の字を描いていて、札を 1 字が窓の高さの 4 % にすると、画用紙の余白に入らなかった）
 
       // ===== プロット線 =====
       if (graphData.length >= 2){
@@ -1331,6 +1620,39 @@
       }
 
       graphDirty = true;
+    }
+
+    // ===== グラフの軸の名前の札（2026-10-20・板の塊 285）=====
+    // 札はグラフの組（entry.group）の子。毎コマ（tick の placeAllGraphLabels）、板の画用紙の軸の矢印の先の所へ置く：縦軸の名前（変位 y）は先の真上（札を上へ伸ばす）、
+    // 横軸の名前（時間 t・位置 x）は先の右（右へ伸ばす）。板を動かす・大きさを変えると、札も一緒に動く（札の大きさは sizeLabels が決める）。
+    // 画用紙の点は drawGraph・_drawGraph2Core と同じ数（左 35・右 283・上 237・下 169 の余白。縦軸の先は描く所の上のはしから 169 上、横軸の先は描く所の右のはしから 150 右で、
+    // 横軸は描く所の高さのまん中）
+    const GRAPH_CANVAS_W = 1152, GRAPH_CANVAS_H = 786;
+    const GRAPH_AXIS_Y_TIP = [35, 237 - 169], GRAPH_AXIS_X_TIP = [GRAPH_CANVAS_W - 283 + 150, ((GRAPH_CANVAS_H - 169) + 237) / 2];
+    function addGraphAxisLabels(entry, tokX) {
+      const ly = makeLabel([J_('変位 '), T_('y')], { name: true, cx: 0.5, cy: 0 }), lx = makeLabel(tokX, { name: true, cx: 0, cy: 0.5 });
+      entry.group.add(ly); entry.group.add(lx); entry.labs = [ly, lx];
+      placeGraphLabels(entry);
+    }
+    // 画用紙の点 (px, py) を、板（plane）の組の中の所へ
+    function graphCanvasPt(plane, px, py, out) {
+      out.set((px / GRAPH_CANVAS_W - 0.5) * GRAPH_WIDTH, (0.5 - py / GRAPH_CANVAS_H) * GRAPH_HEIGHT, 0);
+      plane.updateMatrix(); return out.applyMatrix4(plane.matrix);
+    }
+    const _gn = new THREE.Vector3(), _gc = new THREE.Vector3(), _gq = new THREE.Quaternion();
+    function placeGraphLabels(entry) {
+      if (!entry || !entry.labs) return;
+      graphCanvasPt(entry.planeMesh, GRAPH_AXIS_Y_TIP[0], GRAPH_AXIS_Y_TIP[1], entry.labs[0].position);
+      graphCanvasPt(entry.planeMesh, GRAPH_AXIS_X_TIP[0], GRAPH_AXIS_X_TIP[1], entry.labs[1].position);
+      // 板を真横に近い向きから見るときは、札を淡くして消す（札はいつもこちらを向くので、板が線にしか見えないのに字だけが浮いて見えないように。
+      // 前の画用紙の字は、真横から見ると見えなくなった）。板の向きとカメラへの向きのなす角の cos が 0.2 より小さいと消え、0.4 より大きいと濃さ 1
+      entry.planeMesh.getWorldQuaternion(_gq); _gn.set(0, 0, 1).applyQuaternion(_gq);
+      entry.planeMesh.getWorldPosition(_gc); _gc.sub(camera.position).normalize();
+      const a = Math.min(1, Math.max(0, (Math.abs(_gn.dot(_gc)) - 0.2) / 0.2));
+      for (const sp of entry.labs) { sp.material.opacity = a; sp.visible = a > 0.01; }
+    }
+    function placeAllGraphLabels() {
+      for (const e of [liveGraphEntry, liveGraphEntry2, ...savedGraphEntries, ...savedGraphEntries2]) if (e && e.group && e.group.visible) placeGraphLabels(e);
     }
 
     function ensureGraph(){
@@ -1381,6 +1703,7 @@
       graphGroup.visible = false;
       scene.add(graphGroup);
       liveGraphEntry = { group: graphGroup, planeMesh: graphPlaneMesh, handles: graphHandles };
+      addGraphAxisLabels(liveGraphEntry, [J_('時間 '), T_('t')]);
       return graphGroup;
     }
 
@@ -1442,6 +1765,7 @@
       scene.add(snapGroup);
 
       savedGraphEntries.push({ group: snapGroup, planeMesh: snapPlane, handles: snapHandles });
+      addGraphAxisLabels(savedGraphEntries[savedGraphEntries.length - 1], [J_('時間 '), T_('t')]);   // 写しにも軸の名前の札（2026-10-20 から）
 
       // 現在グラフをリセット（空の新しい座標平面として準備）
       resetGraph();
@@ -1600,22 +1924,7 @@
       ctx.lineTo(xRight - AW, yZero - AH); ctx.lineTo(xRight - AW, yZero + AH);
       ctx.closePath(); ctx.fill();
 
-      // ラベル
-      ctx.fillStyle = 'rgba(20, 20, 20, 0.92)';
-      ctx.font = '32px system-ui, -apple-system, sans-serif';
-      const textScaleY = (H * GRAPH_WIDTH) / (W * GRAPH_HEIGHT);
-      ctx.save();
-      ctx.translate(5, yTop - 4);
-      ctx.scale(1, textScaleY);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-      ctx.fillText('変位 y', 0, 0);
-      ctx.restore();
-      ctx.save();
-      ctx.translate(xRight + 7, yZero);
-      ctx.scale(1, textScaleY);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText('位置 x', 0, 0);
-      ctx.restore();
+      // 軸の名前（変位 y・位置 x）は、画用紙に描かずに、軸の矢印の先のそばの字の札にする（addGraphAxisLabels。2026-10-20 から。前はここで 32 px の字を描いていた）
 
       // プロット
       if (data.length >= 2){
@@ -1673,6 +1982,7 @@
       graphGroup2.visible = false;
       scene.add(graphGroup2);
       liveGraphEntry2 = { group: graphGroup2, planeMesh: graphPlaneMesh2, handles: graphHandles2 };
+      addGraphAxisLabels(liveGraphEntry2, [J_('位置 '), T_('x')]);
       return graphGroup2;
     }
 
@@ -1719,6 +2029,7 @@
         graphTimeSnap: graphTime2,
         lineStyle: graph2LineStyle
       });
+      addGraphAxisLabels(savedGraphEntries2[savedGraphEntries2.length - 1], [J_('位置 '), T_('x')]);   // 写しにも軸の名前の札（2026-10-20 から）
       resetGraph2();
       graphGroup2.position.y += 1.0;
       graphGroup2.position.x += 1.5;
@@ -1904,6 +2215,7 @@
       orbitCenter.copy(ORBIT_CENTER);      // (0,5,0)
       controls.target.copy(orbitCenter);
       controls.update();
+      setLabRef(camera.position, controls.target);   // 見る中心を移したので、札の大きさの見る所もいまの見る所にする（2026-10-20 から）
 
       setMode('select');
 
@@ -2415,8 +2727,16 @@
       if (circToggle) circToggle.textContent = sharedCirc.active ? '■ 停止' : '▶ 開始';
     }
 
+    // 「10秒動かす」の止める予約（2026-10-02 本人「連打すると挙動がおかしくなる」）。
+    // 前は押すたびに予約が増えて前の予約が残り、押し直しても 1 回目の予約で早く止まり、手で止めて動かし直しても予約の時刻に止まっていた
+    let circRun10Timer = null;
+    function cancelRun10(){
+      if (circRun10Timer !== null) { clearTimeout(circRun10Timer); circRun10Timer = null; }
+    }
+
     circToggle?.addEventListener('click', () => {
       if (!placedSphere && !springBall && !ropeLine) return;
+      cancelRun10();   // 手で止めた・動かしたときは、「10秒動かす」の予約を取り消す
       const { r, T } = readCircParams();
       if (placedSphere) {
         toggleCircular(placedSphere, r, T);
@@ -2427,11 +2747,18 @@
     });
     document.getElementById('circRun10')?.addEventListener('click', () => {
       if (!placedSphere && !springBall && !ropeLine) return;
-      const { r, T } = readCircParams();
-      if (placedSphere) startCircular(placedSphere, r, T);
-      else startSharedCirc(r, T);
+      // 押し直したら 10 秒を数え直す（前の予約は取り消す）。もう動いているときは動きをそのまま続け、止める時刻だけ延ばす
+      // （前は動いている最中に動かし直していたので、ばね・ロープの形が押した時の形へ戻っていた）
+      cancelRun10();
+      const running = placedSphere ? !!placedSphere.userData.circ?.active : sharedCirc.active;
+      if (!running) {
+        const { r, T } = readCircParams();
+        if (placedSphere) startCircular(placedSphere, r, T);
+        else startSharedCirc(r, T);
+      }
       updateCircToggleBtn();
-      setTimeout(() => {
+      circRun10Timer = setTimeout(() => {
+        circRun10Timer = null;
         if (placedSphere) stopCircular(placedSphere);
         else stopSharedCirc();
         updateCircToggleBtn();
@@ -2440,6 +2767,7 @@
 
     document.getElementById('circReset')?.addEventListener('click', () => {
       if (!placedSphere && !springBall && !ropeLine) return;
+      cancelRun10();   // リセットしたら「10秒動かす」の予約も取り消す
       if (placedSphere) {
         stopCircular(placedSphere);
         sharedCirc.frozenElapsed = 0;
@@ -2475,6 +2803,7 @@
 
     document.getElementById('toolSphere')?.addEventListener('click', () => {
       const subPanel = document.getElementById('sphereSubBtns');
+      cancelRun10();   // 球を置く・消すときは「10秒動かす」の予約を取り消す（前の球の予約で、あとから動かしたものが止まらないように）
       if (placedSphere) {
         stopCircular(placedSphere);
         selectObject(null);
@@ -2522,6 +2851,8 @@
       camera.fov    = hPlusFov(aspect);
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
+      // 札の大きさの見る所も、画角だけを窓に合わせる（見る所の場所と向きはそのまま。2026-10-20 から）
+      if (labRefSet) { labRefCam.fov = camera.fov; labRefCam.aspect = camera.aspect; labRefCam.updateProjectionMatrix(); }
     }
     window.addEventListener('resize', resize);
     resize();
@@ -2539,6 +2870,7 @@
 
       // カメラが見る中心（target）は center 固定
       const endTarget = center;
+      setLabRef(endPos, endTarget);   // 札の大きさは、この見る向きの行き先で決める（2026-10-20 から）
 
       // Tween（スムーズ移動）
       viewTween = {
@@ -3098,22 +3430,9 @@
       if (slinkyWaveLine) slinkyWaveLine.material.opacity = a;
       if (slinkyWaveFill) slinkyWaveFill.material.opacity = 0.18 * a;
     }
-    function makeSlinkyAxisLabel(text) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256; canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 256, 64);
-      ctx.fillStyle = '#334466';
-      ctx.font = 'bold 40px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, 128, 32);
-      const tex = new THREE.CanvasTexture(canvas);
-      const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(2.0, 0.5, 1);
-      return sprite;
-    }
+    // 縦波の軸の名前の札（型 B の札：makeLabel。2026-10-20 から。前は世界の大きさを 2.0 × 0.5 に決め打ちにした札で、はじめの見る所で 1 字が窓の高さの約 1 %、
+    // 字も「位置X」「変位Y」と、漢字と英字のあいだにすきまが無かった）。cx・cy：札の center（矢印の先から札をどちらへ伸ばすか）
+    function makeSlinkyAxisLabel(toks, cx, cy) { return makeLabel(toks, { color: '#334466', name: true, cx, cy }); }
     function buildSlinkyGraphAxes() {
       if (slinkyGraphAxes) return;
       slinkyGraphAxes = new THREE.Group();
@@ -3144,11 +3463,13 @@
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       const lineMat = new THREE.LineBasicMaterial({ color: 0x334466, transparent: true });
       slinkyGraphAxes.add(new THREE.LineSegments(geo, lineMat));
-      const lblX = makeSlinkyAxisLabel('位置X');
-      lblX.position.set(ax2 + 1.2, y, z0);
+      // 横軸の名前は矢印の先の上（札の右のはしを先にそろえる）、縦軸の名前は矢印の先から右上へ伸ばす（前は札のまん中を、先から 1.2・0.8 離した所に置いていた。
+      // 横軸の名前を先の右に出すと、真上の見る所とはじめの見る所で、窓の右のふちで切れる）
+      const lblX = makeSlinkyAxisLabel([J_('位置 '), T_('X')], 1, 0);
+      lblX.position.set(ax2, y, z0);
       slinkyGraphAxes.add(lblX);
-      const lblY = makeSlinkyAxisLabel('変位Y');
-      lblY.position.set(vx, y, az2 - 0.8);
+      const lblY = makeSlinkyAxisLabel([J_('変位 '), T_('Y')], 0, 0);
+      lblY.position.set(vx, y, az2);
       slinkyGraphAxes.add(lblY);
       transverseGroup.add(slinkyGraphAxes);
     }
@@ -3250,18 +3571,54 @@
     document.getElementById('btnSlinkyReset').addEventListener('click', resetSlinkyWave);
 
     // ===== 真上視点（横波と縦波タブ） =====
+    // 真上の見る所（見る中心の x と目の高さ）：縦波（縦軸の名前の札のぶん左の x ＝ −SL_LENGTH/2 − 0.6 から、横軸の矢印の先 x ＝ SL_LENGTH/2 ＋ 1.2 まで）が、
+    // 道具箱の右と窓の右のふちのあいだ（すきま 16 px）に入るときは、前の決め打ちの所（x ＝ −2・高さ 17）のまま（メインの端末とサブの端末の画面の大きさでは、そのまま）。
+    // 入らないとき（5:4 の細い窓では、縦波の左のはしが道具箱の下に入った）は、左のはしを道具箱の右にそろえ、幅が入らなければ目を高くする（2026-10-20 から）
+    function topDownPose() {
+      const W = window.innerWidth, tb = document.getElementById('toolboxPanel');
+      const L = (tb.classList.contains('is-collapsed') ? 40 : tb.getBoundingClientRect().right) + 16, R = W - 16;
+      const x0 = -SL_LENGTH / 2 - 0.6, x1 = SL_LENGTH / 2 + 1.2, yP = 0.9;   // yP：縦波の軸の高さ
+      const tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;     // 横の画角の半分の tan
+      const pxOf = (x, cx, h) => W / 2 + (x - cx) * W / (2 * (h - yP) * tanH);
+      let cx = -2, h = 17;
+      if (pxOf(x0, cx, h) >= L && pxOf(x1, cx, h) <= R) return { cx, h };
+      h = Math.max(h, yP + (x1 - x0) * W / (2 * tanH * (R - L)));
+      cx = x0 - (L - W / 2) * 2 * (h - yP) * tanH / W;
+      return { cx, h };
+    }
     function snapToTopDown() {
       // camera.up は (0,1,0) のまま変更しない（ジンバルロック回避のため Z に微小オフセット）
+      const p = topDownPose();
       viewTween = {
         startPos:    camera.position.clone(),
-        endPos:      new THREE.Vector3(-2, 17, -3.99),
+        endPos:      new THREE.Vector3(p.cx, p.h, -3.99),
         startTarget: controls.target.clone(),
-        endTarget:   new THREE.Vector3(-2, 0, -4),
+        endTarget:   new THREE.Vector3(p.cx, 0, -4),
         startTime:   nowSec(),
         dur:         0.5,
       };
+      setLabRef(viewTween.endPos, viewTween.endTarget);   // 札の大きさは、この見る向きの行き先で決める（2026-10-20 から）
     }
     document.getElementById('btnViewTopDown').addEventListener('click', snapToTopDown);
+
+    // 図の字の検査（dev\labfloor.js）が使う口（2026-10-20・板の塊 285。電磁気の 3 次元のページと同じ形）。3 次元の札は、いま描くカメラの画面の上で、画用紙のふちから
+    // 1 字の 0.25 倍だけ内側の四角（字のある所）を読む。このページには図を合わせる所が無い（見る向きはボタンと手の操作で決まる）ので、fitView は何もしない
+    const _lk0 = new THREE.Vector3(), _lk1 = new THREE.Vector3(), _lkS = new THREE.Vector3();
+    function labScrRect(sp) {
+      camera.updateMatrixWorld(); sp.updateWorldMatrix(true, false); sp.getWorldPosition(_lk0); _lk0.applyMatrix4(camera.matrixWorldInverse); sp.getWorldScale(_lkS);
+      const sx = _lkS.x, sy = _lkS.y, m = 0.25 * sy / 1.5;
+      const P = (x, y) => { _lk1.set(x, y, _lk0.z).applyMatrix4(camera.projectionMatrix); return { x: (_lk1.x + 1) / 2 * window.innerWidth, y: (1 - _lk1.y) / 2 * window.innerHeight }; };
+      const a = P(_lk0.x - sp.center.x * sx + m, _lk0.y + (1 - sp.center.y) * sy - m), b = P(_lk0.x + (1 - sp.center.x) * sx - m, _lk0.y - sp.center.y * sy + m);
+      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
+    }
+    window._labkit = {
+      get all() { return PX_LABELS.slice(); },
+      isShown: sp => { for (let o = sp; o; o = o.parent) if (!o.visible) return false; return sp.material.opacity > 0.05; },
+      scrRect: labScrRect,
+      emPx: sp => { const r = labScrRect(sp); return r.y1 - r.y0; },
+      labK: sp => sp.userData.lab.k,
+      fitView: () => {}, LAB_EM_FRAC, LAB_NAME_K, cam: () => camera, setLabRef, sizeLabels, placeAllGraphLabels,
+    };
 
     function tick(){
       requestAnimationFrame(tick);
@@ -3383,6 +3740,9 @@
       if (inkDirty)    { if (inkBoardTexture) inkBoardTexture.needsUpdate = true; inkDirty    = false; }
       if (graphDirty)  { if (graphTexture)   graphTexture.needsUpdate    = true; graphDirty  = false; }
       if (graphDirty2) { if (graphTexture2)  graphTexture2.needsUpdate   = true; graphDirty2 = false; }
+      // 字の札：グラフの軸の名前を板の矢印の先へ置き、札の大きさを見る所 labRefCam で決める（2026-10-20 から）
+      placeAllGraphLabels();
+      sizeLabels();
       renderer.render(scene, camera);
     }
     tick();

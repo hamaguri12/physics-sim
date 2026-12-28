@@ -173,11 +173,229 @@
       <a class="btn" href="../index.html">ホーム</a>
       <a class="btn active" href="inertial-force.html">慣性力</a>
       <a class="btn" href="centrifugal-force.html">遠心力</a>
+      <!-- 押すと、ブラウザのタブ・アドレスの帯とタスクバーを隠して、シミュだけを画面いっぱいに出す。いちばん右に寄せる（2026-10-16 本人「…シミュレーションだけの全画面にできる機能が欲しいです。」） -->
+      <!-- LASER:BTN 上バーの「レーザー」：押すかキー L で、カーソルを光る赤い点（動かすと短い光の尾が残る）に切りかえる。全画面のすぐ左（2026-10-18 本人「光の尾が付くタイプで実装してください。」。正典は dev\laser\laser_btn.html） -->
+      <button class="btn" id="btnLaser" type="button" style="margin-left:auto;order:98;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="#e5322d" stroke-opacity=".45" stroke-width="1.6"/><circle cx="8" cy="8" r="3.2" fill="#e5322d"/></svg><span>レーザー</span></button>
+      <button class="btn" id="btnFullscreen" type="button" style="margin-left:auto;order:99;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="ブラウザのタブやタスクバーを隠して、シミュレーションだけを画面いっぱいに出します（Esc キーでも戻せます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg><span>全画面</span></button>
     </div>
+    <script>
+      // 上バーの「全画面」の動き。iframe の中（落体の 2 画面など）と、全画面にできない所では、ボタンを出さない
+      // 全画面のあいだは字を「全画面を終了」に変える。Esc キーやほかのページへ移ってブラウザが全画面を終えたときも、字を戻す
+      (function () {
+        var b = document.getElementById('btnFullscreen');
+        if (!b) return;
+        var de = document.documentElement;
+        var can = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+        if (window.self !== window.top || !can || !(de.requestFullscreen || de.webkitRequestFullscreen)) { b.style.display = 'none'; return; }
+        var isOn = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+        var ICON_ON = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>';
+        var ICON_OFF = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.5v4h-4M10.5 1.5v4h4M14.5 10.5h-4v4M1.5 10.5h4v4"/></svg>';
+        var sync = function () {
+          var on = isOn();
+          b.innerHTML = (on ? ICON_OFF : ICON_ON) + '<span>' + (on ? '全画面を終了' : '全画面') + '</span>';
+          b.title = on ? 'もとの画面（ブラウザのタブやタスクバーが見える画面）に戻します' : 'ブラウザのタブやタスクバーを隠して、シミュレーションだけを画面いっぱいに出します（Esc キーでも戻せます）';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        };
+        b.addEventListener('click', function () {
+          var p = null;
+          try {
+            if (isOn()) p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            else p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+          } catch (e) { p = null; }
+          if (p && p.catch) p.catch(function () {});   // ブラウザが断ったとき（押していないなど）は何もしない
+          b.blur();   // 押したあとの Space・Enter で、もう一度押したことにならないように
+        });
+        document.addEventListener('fullscreenchange', sync);
+        document.addEventListener('webkitfullscreenchange', sync);
+        sync();
+      })();
+    </script>
+<!-- LASER:START 上バーの「レーザー」の見た目と動き（正典は dev\laser\laser_part.html。2026-10-18 本人「光の尾が付くタイプで実装してください。」） -->
+<style>
+  /* レーザーのあいだは、ページのどこでもふつうのカーソルを隠す（光る点が代わり） */
+  html.laser-on, html.laser-on *{cursor:none !important}
+  /* レーザーのボタンを右へ寄せ（margin-left:auto）、全画面のボタンはそのすぐ右に並べる。
+     ヘルプのあるページでは「？ 使い方」がふたつのあいだに差しこまれる（見た目の並びは order で左へ行く）ので、すぐ後ろ（+）ではなく、あとにある（~）全画面に当てる */
+  #btnLaser ~ #btnFullscreen{margin-left:0 !important}
+</style>
+<script>
+  // 上バーの「レーザー」の動き。押すかキー L（Ctrl などと一緒のときと、字を打つ欄の中では効かない）で、光る赤い点と、動かすと短く残る光の尾を出す・消す。
+  // 点と尾は、画面いっぱいの透明な画用紙（押した物は下の物へ通す）に描くので、押す・引きずるはそのまま効く。
+  // iframe の中（落体の 2 画面・重力マップ）では、ボタンを出さずに、指の位置とキーを親へ送り、親が続けて描く（親から出す・消すを受けとって、ふつうのカーソルを隠す）
+  (function () {
+    var NS = 'physLaser';
+    // 見た目の数（CSS の px と、尾が消えるまでの ms。点は映した画面でも目立つ大きさ）。
+    // 尾は、残る時間（TRAIL_MS）と長さの上限（TRAIL_LEN：素早く動かしても伸びないように）の両方で短くする（2026-10-18 本人「尾がちょっと長いです。短くしてください」。前は 320 ms で、長さの上限は無かった）
+    var CORE_R = 8, GLOW_R = 24, TRAIL_W = 14, TRAIL_MS = 200, TRAIL_LEN = 160;
+    var TYPING = { text: 1, search: 1, email: 1, password: 1, url: 1, tel: 1, number: 1 };
+    var inFrame = window.self !== window.top;
+    var de = document.documentElement, btn = document.getElementById('btnLaser');
+    var on = false, last = null, cur = null, pts = [], srcWin = null;
+    var cv = null, ctx = null, W = 0, H = 0, raf = 0, holdNow = 0;
+    function post(win, m) { try { win.postMessage(m, '*'); } catch (e) {} }
+    function allFrames() { return document.getElementsByTagName('iframe'); }
+    function frameOf(win) { var f = allFrames(); for (var i = 0; i < f.length; i++) if (f[i].contentWindow === win) return f[i]; return null; }
+    function broadcast() { var f = allFrames(); for (var i = 0; i < f.length; i++) if (f[i].contentWindow) post(f[i].contentWindow, { ns: NS, k: 'state', on: on }); }
+    // 画用紙の大きさは、窓の大きさと画面の拡大率から決める（画用紙の属性を読んで決めない：CLAUDE.md §8-19）
+    function size() {
+      if (!cv) return;
+      var dpr = Math.min(3, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      kick();
+    }
+    function ensureCanvas() {
+      if (cv) return;
+      cv = document.createElement('canvas');
+      cv.id = 'laserCanvas';
+      cv.setAttribute('aria-hidden', 'true');
+      cv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000';
+      document.body.appendChild(cv);
+      ctx = cv.getContext('2d');
+      size();
+    }
+    // 尾：古い点ほど細くした帯（点の並びの左右に幅を取った多角形）を、古い端から新しい端へ濃くなる赤で塗る。点：まわりの光・赤い芯・白っぽい中心
+    function draw() {
+      raf = 0;
+      if (inFrame || !on || !ctx) return;
+      var now = holdNow || performance.now();
+      while (pts.length && now - pts[0].t > TRAIL_MS) pts.shift();
+      // いちばん新しい点からの道のり。TRAIL_LEN より先の点は捨てる
+      var dist = [], acc = 0;
+      for (var m = pts.length - 1; m >= 0; m--) {
+        if (m < pts.length - 1) acc += Math.hypot(pts[m + 1].x - pts[m].x, pts[m + 1].y - pts[m].y);
+        dist[m] = acc;
+      }
+      var cut = 0;
+      while (cut < pts.length - 1 && dist[cut] > TRAIL_LEN) cut++;
+      if (cut) { pts.splice(0, cut); dist.splice(0, cut); }
+      ctx.clearRect(0, 0, W, H);
+      var n = pts.length;
+      if (n >= 2) {
+        var L = [], R = [];
+        for (var i = 0; i < n; i++) {
+          var p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+          var tx = b.x - a.x, ty = b.y - a.y, tl = Math.hypot(tx, ty) || 1;
+          // 古い点ほど・新しい点から遠い点ほど細くする（時間と長さの、細くなるほうに合わせる）
+          var f = Math.max(0, Math.min(1 - (now - p.t) / TRAIL_MS, 1 - dist[i] / TRAIL_LEN)), w = TRAIL_W * (0.15 + 0.85 * f) / 2;
+          L.push(p.x - ty / tl * w, p.y + tx / tl * w);
+          R.push(p.x + ty / tl * w, p.y - tx / tl * w);
+        }
+        var p0 = pts[0], pn = pts[n - 1];
+        var g = ctx.createLinearGradient(p0.x, p0.y, pn.x, pn.y);
+        g.addColorStop(0, 'rgba(255,40,40,0)');
+        g.addColorStop(1, 'rgba(255,40,40,0.6)');
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,30,30,0.8)'; ctx.shadowBlur = 8;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(L[0], L[1]);
+        for (var j = 2; j < L.length; j += 2) ctx.lineTo(L[j], L[j + 1]);
+        for (var k = R.length - 2; k >= 0; k -= 2) ctx.lineTo(R[k], R[k + 1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      if (cur) {
+        var gl = ctx.createRadialGradient(cur.x, cur.y, 0, cur.x, cur.y, GLOW_R);
+        gl.addColorStop(0, 'rgba(255,50,50,0.85)');
+        gl.addColorStop(0.35, 'rgba(255,40,40,0.45)');
+        gl.addColorStop(1, 'rgba(255,40,40,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cur.x, cur.y, GLOW_R, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff2a2a'; ctx.beginPath(); ctx.arc(cur.x, cur.y, CORE_R, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,236,236,0.95)'; ctx.beginPath(); ctx.arc(cur.x, cur.y, CORE_R * 0.38, 0, Math.PI * 2); ctx.fill();
+      }
+      if (pts.length >= 2 && !holdNow) raf = requestAnimationFrame(draw);   // 尾が消えきるまで描き続ける（止まっているあいだは描かない）
+    }
+    function kick() { if (!inFrame && on && ctx && !raf) raf = requestAnimationFrame(draw); }
+    // 指の位置を受けとる（iframe の中なら、親へ送る。親の窓の画面の位置にするのは、受けとった親）
+    function feed(x, y, type, ptype, src) {
+      last = { x: x, y: y };
+      if (!on) return;
+      if (inFrame) { post(window.parent, { ns: NS, k: 'ptr', t: type, x: x, y: y, pt: ptype }); return; }
+      srcWin = src || null;
+      if (type === 'pointerup' || type === 'pointercancel') { if (ptype === 'touch') cur = null; kick(); return; }   // 指で触れる画面では、離すと点を消す
+      cur = { x: x, y: y };
+      var t = holdNow || performance.now(), q = pts[pts.length - 1];
+      if (!q || Math.abs(q.x - x) + Math.abs(q.y - y) > 0.5) pts.push({ x: x, y: y, t: t });
+      else q.t = t;
+      if (pts.length > 240) pts.splice(0, pts.length - 240);
+      kick();
+    }
+    function setOn(v) {
+      on = !!v;
+      de.classList.toggle('laser-on', on);
+      if (btn) {
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? 'ふつうのカーソルに戻します（L キーでも戻せます）' : 'カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）';
+      }
+      if (!inFrame) {
+        if (on) { ensureCanvas(); cv.style.display = ''; pts = []; cur = last ? { x: last.x, y: last.y } : null; kick(); }
+        else if (cv) { cv.style.display = 'none'; pts = []; cur = null; ctx.clearRect(0, 0, W, H); }
+      }
+      broadcast();
+    }
+    function isLaserKey(e) {
+      if ((e.key !== 'l' && e.key !== 'L') || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing) return false;
+      var t = e.target, tag = t && t.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return false;
+      if (tag === 'INPUT' && TYPING[String(t.type || 'text').toLowerCase()]) return false;
+      return true;
+    }
+    function onPtr(e) { feed(e.clientX, e.clientY, e.type, e.pointerType || 'mouse', null); }
+    window.addEventListener('pointermove', onPtr, true);
+    window.addEventListener('pointerdown', onPtr, true);
+    window.addEventListener('pointerup', onPtr, true);
+    window.addEventListener('pointercancel', onPtr, true);
+    // 窓の外へ出たら点を消す（iframe の中なら親へ知らせる。親は、その iframe から来た指のときだけ消す）
+    de.addEventListener('mouseleave', function () {
+      if (!on) return;
+      if (inFrame) post(window.parent, { ns: NS, k: 'leave' });
+      else if (!srcWin) { cur = null; kick(); }
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!isLaserKey(e)) return;
+      e.preventDefault();
+      if (inFrame) post(window.parent, { ns: NS, k: 'toggle' }); else setOn(!on);
+    }, true);
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.ns !== NS) return;
+      if (inFrame && ev.source === window.parent && d.k === 'state') { setOn(!!d.on); return; }
+      var fr = frameOf(ev.source);
+      if (!fr) return;   // 自分の iframe からのものだけ受けとる
+      if (d.k === 'ask') { post(ev.source, { ns: NS, k: 'state', on: on }); return; }
+      if (d.k === 'toggle') { if (inFrame) post(window.parent, { ns: NS, k: 'toggle' }); else setOn(!on); return; }
+      if (d.k === 'leave') { if (inFrame) post(window.parent, { ns: NS, k: 'leave' }); else if (srcWin === ev.source) { cur = null; kick(); } return; }
+      if (d.k === 'ptr') { var r = fr.getBoundingClientRect(); feed(r.left + fr.clientLeft + d.x, r.top + fr.clientTop + d.y, d.t, d.pt, ev.source); }
+    });
+    if (btn) {
+      if (inFrame) btn.style.display = 'none';
+      else btn.addEventListener('click', function (e) {
+        if (e.clientX || e.clientY) last = { x: e.clientX, y: e.clientY };
+        setOn(!on);
+        btn.blur();   // 押したあとの Space・Enter で、もう一度押したことにならないように
+      });
+    }
+    window.addEventListener('resize', size);
+    if (inFrame) post(window.parent, { ns: NS, k: 'ask' });   // 親がもうレーザーを出していたら、受けとる
+    // 検査と写真の台本のための口（hold：時刻を止めて、尾を描き残す。drawNow：次のコマを待たずに、その場で描く。検査の同期の部分では、本物のコマが回らないため）
+    window._laser = {
+      isOn: function () { return on; }, set: setOn, feed: feed, canvas: function () { return cv; },
+      hold: function (t) { holdNow = t || 0; kick(); },
+      drawNow: function () { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(); },
+      state: function () { return { on: on, cur: cur, n: pts.length, W: W, H: H }; }
+    };
+  })();
+</script>
+<!-- LASER:END -->
 
     <!-- 左サイドバー：道具箱 -->
     <aside class="sidebar" id="toolboxPanel">
-      <button id="toolboxToggle" class="toolboxToggle" type="button" aria-expanded="false">＞</button>
+      <button id="toolboxToggle" class="toolboxToggle" type="button" aria-expanded="true">＜</button>
 
       <p class="h">道具箱</p>
 
@@ -230,7 +448,7 @@
         <div id="extCamOptions">
           <div class="row">
             <button class="btn" id="toolTracking">追尾モード</button>
-            <button class="btn" id="toolTrainOff">電車OFF</button>
+            <button class="btn" id="toolTrainOff">電車 OFF</button>
           </div>
         </div>
       </div>

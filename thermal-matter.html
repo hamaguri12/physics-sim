@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,11 +62,16 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 2026-10-07 に本人「作るときはシミュレーションとメニューを最初に繋げてから作ってください。」で、中身を作る前につないだ（説明の字は、作り終えたら中身に合わせて書き直す） -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/heat-matter.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/heat-matter.html"> に戻し、desc を「温度と熱運動・熱容量と比熱・熱量の保存・物質の三態と潜熱」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">熱と物質の状態</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/heat-work.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/heat-work.html"> に戻し、desc を「ジュールの実験・熱の仕事当量・内部エネルギー・熱力学第一法則」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">熱と仕事</div>
       <div class="desc">準備中</div>
     </a>

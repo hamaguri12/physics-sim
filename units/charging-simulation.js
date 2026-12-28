@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chargeMaterial, brightLambert } from './charge-look.js';
 
 // ── ガラス棒と布の帯電シミュレーション ────────────────────────────────────
 // createChargingSimulation({ scene, camera, domElement })
@@ -39,13 +40,15 @@ export function createChargingSimulation({ scene, camera, domElement }) {
   rodGroup.add(rodHitMesh);
 
   // ── 布マテリアル ────────────────────────────────────────────────────────
-  const clothMat = new THREE.MeshPhongMaterial({
-    color: 0x9c1d2c, specular: 0x551823, shininess: 30, side: THREE.DoubleSide,
-  });
+  // 明るいクリーム色（2026-09-30：前は濃い赤 0x9c1d2c で暗かった。電荷の色（赤と青）のどちらにも寄らない色にして、上の粒が見えるように）。
+  // 布の目印の色（写真の台本 dev\helpkit\force_shot.js の clothMesh）もこの色で見分けている
+  const CLOTH_COLOR = 0xefe0b5;
+  const clothMat = brightLambert(CLOTH_COLOR, 0.45, { side: THREE.DoubleSide });
 
   // ── 電荷 ────────────────────────────────────────────────────────────────
-  const protonMat   = new THREE.MeshPhongMaterial({ color: 0xe63946, specular: 0x553333, shininess: 35 });
-  const electronMat = new THREE.MeshPhongMaterial({ color: 0x7fd47a, specular: 0x446644, shininess: 45 });
+  // 陽子（＋）・電子（−）は静電気の家族と同じ明るい見た目（charge-look.js。前は濃い赤と緑の、光で暗く出る材質だった）
+  const protonMat   = chargeMaterial('proton');
+  const electronMat = chargeMaterial('electron');
   const protonGeom   = new THREE.SphereGeometry(0.16, 24, 18);
   const electronGeom = new THREE.SphereGeometry(0.13, 24, 18);
 
@@ -724,6 +727,23 @@ export function createChargingSimulation({ scene, camera, domElement }) {
     _rdNDC.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   }
 
+  // 押した所から見た、布とガラス棒までの距離（当たらなければ Infinity。tryGrab・tryDragRod と同じ当たり方）。
+  // ページが、押した所に重なる物のうち、いちばん手前の物をつかむのに使う（2026-10-05 の見立ての確かめ。dev\forcefix.js の ⑥）
+  function hitDistances(x, y) {
+    const out = { cloth: Infinity, rod: Infinity };
+    if (!root.visible || grabbing) return out;
+    setNDC(x, y);
+    clothRaycaster.setFromCamera(clothNDC, camera);
+    const hc = clothRaycaster.intersectObject(clothMesh, false);
+    if (hc.length) out.cloth = hc[0].distance;
+    else { const fp = tryParticleGrabFallback(x, y); if (fp) out.cloth = fp.distanceTo(camera.position); }
+    setRodNDC(x, y);
+    _rdRc.setFromCamera(_rdNDC, camera);
+    const hr = _rdRc.intersectObject(rodHitMesh, false);
+    if (hr.length) out.rod = hr[0].distance;
+    return out;
+  }
+
   function tryDragRod(cx, cy) {
     if (!root.visible || grabbing) return false;
     setRodNDC(cx, cy);
@@ -822,6 +842,6 @@ export function createChargingSimulation({ scene, camera, domElement }) {
     tryGrab, updateGrab, releaseGrab, isGrabbing: () => grabbing, onWheel, checkHover,
     tryDragRod, updateDragRod, releaseDragRod, isDraggingRod: () => draggingRod,
     getRodChargePoints, getRodNetCharge, checkHoverRod,
-    getClothChargePoints,
+    getClothChargePoints, hitDistances,
   };
 }

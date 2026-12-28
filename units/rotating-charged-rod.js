@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chargeMaterial, brightLambert } from './charge-look.js';
 
 // ── 固定台座付き帯電ガラス棒（回転のみ）─────────────────────────────────
 // createRotatingChargedRod({ position, initialAngle })
@@ -27,11 +28,16 @@ export function createRotatingChargedRod({ position = [0, 0, 0], initialAngle = 
   root.add(spinGroup);
 
   // ── 回転台 ────────────────────────────────────────────────────────────
-  const platBodyMat = new THREE.MeshPhongMaterial({ color: 0xf5cba7, specular: 0x885533, shininess: 40 });
+  // 明るい木の色（2026-09-30：前は光で暗く出る材質で、茶色に沈んでいた。charge-look.js）。
+  // この場面の光（右上の手前から）では、上の面より手前の横の面のほうが明るく出て、1 色で塗ると厚みが読めなかった。
+  // 上の面を明るく、横の面を同じ色の少し濃いめに塗り分ける（円柱の面の組：0 横・1 上・2 下）
+  const platTopMat  = brightLambert(0xf5e8d4, 0.50);
+  const platSideMat = brightLambert(0xe6cda9, 0.30);
+  const platMats = [platSideMat, platTopMat, platSideMat];
 
-  spinGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.2, 0.45, 64), platBodyMat));
+  spinGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.2, 0.45, 64), platMats));
 
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 0.55, 24), platBodyMat);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 0.55, 24), platMats);
   post.position.y = 0.5;
   spinGroup.add(post);
 
@@ -60,8 +66,8 @@ export function createRotatingChargedRod({ position = [0, 0, 0], initialAngle = 
   coreGeom.rotateZ(Math.PI / 2);
   rodGroup.add(new THREE.Mesh(coreGeom, rodCoreMat));
 
-  // 陽子 12 個（電子なし = 正帯電）
-  const protonMat  = new THREE.MeshPhongMaterial({ color: 0xe63946, specular: 0x553333, shininess: 35 });
+  // 陽子 12 個（電子なし = 正帯電）。静電気の家族と同じ明るい見た目（charge-look.js。前は濃い赤の、光で暗く出る材質だった）
+  const protonMat  = chargeMaterial('proton');
   const protonGeom = new THREE.SphereGeometry(0.16, 24, 18);
   for (let i = 0; i < 12; i++) {
     const theta = i * 2.39996;
@@ -100,7 +106,8 @@ export function createRotatingChargedRod({ position = [0, 0, 0], initialAngle = 
   }
 
   function update(dt) {
-    if (!root.visible) { accTau = 0; return; }
+    // 隠れているあいだは止める。回っている途中で消して出し直すと、力が無いのに前の勢いで回っていた（2026-10-05 の見立ての確かめ。dev\forcefix.js の ②）
+    if (!root.visible) { accTau = 0; omega = 0; return; }
     omega  += (accTau / INERTIA) * dt;
     angle  += omega * dt;
     omega  *= Math.exp(-ANG_DAMP * dt);

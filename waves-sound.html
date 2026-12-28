@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,15 +62,22 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 3 枚とも 2026-10-06〜07 に作り、2026-10-07 に本人「全てメニューにつないでください」でつないだ（前は準備中） -->
+    <!-- 音の伝わり方の説明の「音色」は 2026-10-13 に外した（本人「「音色」の表記は消してください。」。ページの音色の欄は 2026-10-11 に外していた） -->
+    <!-- 右上のオレンジの丸は、2026-10-13 に本人「では音の伝わり方のメニューの丸をはずしてください」で外した（微調整が終わった印） -->
+    <a class="card" href="units/sound-propagation.html">
       <div class="title">音の伝わり方</div>
-      <div class="desc">準備中</div>
+      <div class="desc">空気の疎密と音波・音の大きさ・高さ・音の速さ・干渉とうなり</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/sound-resonance.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/sound-resonance.html"> に戻し、desc を「弦の振動・気柱の振動（閉管・開管）・共鳴の実験・振り子とおんさの共振・共鳴」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">発音体の振動と共振・共鳴</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/doppler-effect.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/doppler-effect.html"> に戻し、desc を「音源が動く・観測者が動く・すれちがう・道路から離れて聞く・円を回る音源・風・音より速い音源」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">音のドップラー効果</div>
       <div class="desc">準備中</div>
     </a>

@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,20 +62,13 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">仕事</div>
-      <div class="desc">準備中</div>
-    </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">運動エネルギー</div>
-      <div class="desc">準備中</div>
-    </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">位置エネルギー</div>
-      <div class="desc">準備中</div>
-    </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
-      <div class="title">力学的エネルギーの保存</div>
+    <!-- 教科書の 4 つの節（仕事・運動エネルギー・位置エネルギー・力学的エネルギーの保存）を 1 つのシミュにまとめて、1 枚のカードにした
+         （2026-10-26 本人「…例えば「運動エネルギー」と「位置エネルギー」と「力学的エネルギーの保存」は一緒のシミュレーションの中にあったほうがいいんじゃないかな？…」
+         「統合に伴うメニューのボタンの変更はあなたに任せます。」。わけは dev\notes\mechanics\00_overview_design.md）。前は 4 枚の準備中のカード。丸は本人の微調整が済むまで残す -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/work-energy.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/work-energy.html"> に戻し、desc を「仕事（力の向き・仕事の原理）・運動エネルギー（ものさしを押す・力を受ける）・位置エネルギー（重力・弾性力）・力学的エネルギーの保存（落下・振り子・なめらかな面・ばね）」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
+      <div class="title">仕事と力学的エネルギー</div>
       <div class="desc">準備中</div>
     </a>
   </div>

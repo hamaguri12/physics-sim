@@ -45,6 +45,13 @@
       opacity:0;transition:opacity .18s;z-index:9999
     }
     #soonToast.show{opacity:1}
+    /* 右上のオレンジの丸の印（2026-10-07 本人「今からいうシミュレーションのメニューのボタンの右上にオレンジ色の丸で印をつけてください。」）。
+       カードの中の右上に置く。マウスを乗せても位置と大きさは変えない。押すのはカードなので、丸はポインタを受けない。
+       題が長いときに丸と重ならないよう、印のあるカードだけ題の右を空けておく */
+    a.card.mark{position:relative}
+    a.card.mark .title{padding-right:20px}
+    a.card.mark::after{content:"";position:absolute;top:10px;right:10px;width:12px;height:12px;
+      border-radius:50%;background:#ff8c00;box-shadow:0 0 0 2px rgba(255,255,255,0.95);pointer-events:none}
   </style>
   <script data-goatcounter="https://hamaguri12-physics-sim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -55,19 +62,28 @@
   </header>
 
   <div class="grid">
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 2026-10-07 に、熱のときの本人「作るときはシミュレーションとメニューを最初に繋げてから作ってください。」の進め方（本人「今回も同じ感じで大丈夫です。」）で、中身を作る前につないだ（説明の字は、作り終えた中身に合わせた） -->
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/magnetic-field.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/magnetic-field.html"> に戻し、desc を「磁極と磁気力・磁気力に関するクーロンの法則・磁場・磁力線・地球の磁場・磁化」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">磁場</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/current-magnetic-field.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/current-magnetic-field.html"> に戻し、desc を「直線電流・円形電流・ソレノイドを流れる電流がつくる磁場・右ねじの法則・エルステッドの実験」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">電流の作る磁場</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/magnetic-force.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/magnetic-force.html"> に戻し、desc を「フレミングの左手の法則・ブランコの実験・平行電流が及ぼしあう力・直流モーター」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">電流が磁場から受ける力</div>
       <div class="desc">準備中</div>
     </a>
-    <a class="card soon" href="#" onclick="return showSoon(event)">
+    <!-- 準備中にしてある（2026-12-29 本人「今から言うシミュレーション以外のシミュレーションのボタンを押せない状態にして、ボタンに「準備中」と書いてください。」）。中身は units/lorentz-force.html にそのまま残っている。
+         元に戻すときは、この下の 1 行を <a class="card mark" href="units/lorentz-force.html"> に戻し、desc を「荷電粒子が磁場から受ける力・磁場の中の円運動とらせん運動・ホール効果・サイクロトロン」に戻す -->
+    <a class="card soon mark" href="#" onclick="return showSoon(event)">
       <div class="title">ローレンツ力</div>
       <div class="desc">準備中</div>
     </a>
