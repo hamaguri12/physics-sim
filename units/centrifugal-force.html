@@ -356,7 +356,7 @@
         <p class="h" style="margin-top:0">回転台</p>
         <div class="row" style="align-items:center;margin-top:4px">
           <span class="lbl">ω =</span>
-          <input class="num" id="diskOmegaInput" type="number" value="1.0" min="-20" max="20" step="0.1" style="width:60px">
+          <input class="num" id="diskOmegaInput" type="number" value="2.0" min="-20" max="20" step="0.1" style="width:60px">
           <span class="lbl">rad/s</span>
         </div>
         <div class="row">
@@ -365,19 +365,8 @@
         </div>
       </div>
 
-      <div class="group">
-        <p class="h" style="margin-top:0">オブジェクト</p>
-        <div class="row">
-          <button class="btn" id="toolSpringBall">球（ばね）</button>
-        </div>
-        <div class="row">
-          <button class="btn" id="toolPersonExt">観測者（外）</button>
-        </div>
-        <div class="row">
-          <button class="btn" id="toolPersonDisk">観測者（盤上）</button>
-        </div>
-      </div>
-
+      <!-- 「オブジェクト」の欄（球（ばね）・観測者（外）・観測者（盤上）の出し入れのボタン）は無い。3 つとも、はじめから出して、いつも出しておく
+           （2026-12-30 本人「…これら三つのボタンを消してオブジェクトの欄を無くしてください。」） -->
       <div class="group">
         <p class="h" style="margin-top:0">視点</p>
         <div class="row">
@@ -435,46 +424,117 @@
     grid.position.y = 0;
     scene.add(grid);
 
-    // 環境光
-    scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+    // ライト：空と地面の照り返し（白っぽい光）と、斜め上からの日の光（床と回転台にやわらかい影を落とす）。慣性力のページと同じ作り。
+    // 2026-12-30 本人「次に遠心力シミュレーションの見た目の変更を行ってください。」（その前の 12-29「…登場するオブジェクトの見た目や質感、色合いをいまの基準に変更させてほしいです」
+    // 「1.一緒に直してください。 2.形も変えていいです。 3.お勧めでお願いします。」。前は、環境光だけで、影は無かった）
+    // 日の光は、はじめの視点から見て左手前の上から当てる（影は右奥へ落ちる。外の観測者の長い影が、回転台にかからない向き）
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd9e0ea, 1.7));
+    const dir = new THREE.DirectionalLight(0xffffff, 2.2);
+    dir.position.set(-10.5, 21, 12);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    // 影を作る範囲：回転台・外の観測者と、その影が入る大きさ（光から見た左右と上下）
+    Object.assign(dir.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+    dir.shadow.bias = -0.0004;
+    dir.shadow.normalBias = 0.03;
+    scene.add(dir);
+
+    // ===== 見た目の道具（材質・影・丸い棒・角の丸い箱。慣性力・相対速度のページと同じ作り）=====
+    const mstd = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+    // 物は影を落とすだけにする（影を受けるのは、床と回転台の上の面だけ）
+    function shadowAll(obj, cast = true, receive = false) { obj.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = receive; } }); return obj; }
+    const _yUp = new THREE.Vector3(0, 1, 0);
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    // 2 点のあいだの丸い棒（腕・脚・胴・いすのパイプ）
+    function limb(p0, p1, r, mat) {
+      const d = new THREE.Vector3().subVectors(p1, p0), len = d.length();
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, len), 6, 14), mat);
+      m.position.copy(p0).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(_yUp, d.normalize());
+      return m;
+    }
+    // 角の丸い箱（three の RoundedBoxGeometry と同じ作り方。検査が使う写しの three.js にこの部品が無いので、ページの中に書く）
+    function roundedBoxGeo(width, height, depth, segments = 2, radius = 0.1) {
+      segments = segments * 2 + 1;
+      radius = Math.min(width / 2, height / 2, depth / 2, radius);
+      const geo = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments).toNonIndexed();
+      const pos = geo.attributes.position.array, nor = geo.attributes.normal.array;
+      const box = new THREE.Vector3(width, height, depth).divideScalar(2).subScalar(radius);
+      const p = new THREE.Vector3(), n = new THREE.Vector3(), half = 0.5 / segments;
+      for (let i = 0; i < pos.length; i += 3) {
+        p.fromArray(pos, i);
+        n.copy(p);
+        n.x -= Math.sign(n.x) * half; n.y -= Math.sign(n.y) * half; n.z -= Math.sign(n.z) * half;
+        n.normalize();
+        pos[i] = box.x * Math.sign(p.x) + n.x * radius;
+        pos[i + 1] = box.y * Math.sign(p.y) + n.y * radius;
+        pos[i + 2] = box.z * Math.sign(p.z) + n.z * radius;
+        nor[i] = n.x; nor[i + 1] = n.y; nor[i + 2] = n.z;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true;
+      return geo;
+    }
+
+    // 影だけを受ける床（白い背景とグリッドはそのまま。影の所だけ、うすく暗くなる）
+    (function(){
+      const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false }));
+      shadowFloor.rotation.x = -Math.PI / 2;
+      shadowFloor.position.set(0, -0.005, 0);
+      shadowFloor.receiveShadow = true;
+      shadowFloor.renderOrder = -1;   // 透ける物（描画の板）より先に描く
+      scene.add(shadowFloor);
+    })();
 
     // ===== 回転グループ（円盤 + 軸）=====
     const rotatingGroup = new THREE.Group();
     scene.add(rotatingGroup);
 
-    // 回転台（薄い円盤）：半径 5 マス、厚さ 0.18
+    // 回転台：半径 5 マス、厚さ 0.18（半径と、上の面の高さ DISK_H は前と同じ）。
+    // 見た目（2026-12-30）：明るい木の上の面と、少し濃い木のふち。ふちは、上の角を丸めた 1 つの回転体（外の面は、前と同じく地面まで下ろす。
+    // 地面から少し浮かせると、ふちの下の地面に、影のしま模様が出るため）。
+    // 上の面とふちは影を受ける（球・ばね・軸・盤上の観測者の影が落ちる）。前は、単色の円柱に黒い輪郭の線
     const DISK_H = 0.18;
-    const diskGeo = new THREE.CylinderGeometry(5, 5, DISK_H, 64);
-    // 円盤の面は、縁の黒い線と同じ所にあり、前は、真上から見ると縁の線がところどころ途切れて見えてちらついていたので
-    // （2026-10-11 本人「直流回路は触らなくていいのでそれ以外のシミュレーションのちらつきを直してください。」）、面を描くときだけ奥へずらす（係数 1・単位 4）。中心軸も同じ
-    const diskMatTop  = new THREE.MeshStandardMaterial({ color: 0xd4b896, roughness: 0.65, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
-    const diskMatSide = new THREE.MeshStandardMaterial({ color: 0x9a7050, roughness: 0.75, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
-    const disk = new THREE.Mesh(diskGeo, [diskMatSide, diskMatTop, diskMatSide]);
-    disk.position.set(0, DISK_H / 2, 0);
-    rotatingGroup.add(disk);
+    const DISK_R = 5;
+    const DISK_RIM = 0.07;                       // ふちの、上から見える幅
+    const DISK_SEG = 96;                         // まわりの分け方（上の面とふちで同じ数にして、境目の点をぴったり合わせる）
+    const deckMat = mstd(0xe9d6b3, 0.7);         // 上の面（明るい木）
+    const rimMat  = mstd(0xa87648, 0.65);        // ふち（少し濃い木）
+    const deck = new THREE.Mesh(new THREE.CircleGeometry(DISK_R - DISK_RIM, DISK_SEG), deckMat);
+    deck.rotation.x = -Math.PI / 2;
+    deck.position.y = DISK_H;
+    deck.receiveShadow = true;
+    rotatingGroup.add(deck);
+    const rim = (() => {
+      const R = DISK_R, H = DISK_H, rr = 0.05;   // rr：上の角の丸みの半径
+      // 断面（半径, 高さ）：下の面 → 下の角の小さな面取り → 外の面 → 上の角の丸み → 上の面のふち
+      const prof = [[0, 0], [R - 0.012, 0], [R, 0.012]];
+      for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; prof.push([R - rr + rr * Math.cos(a), H - rr + rr * Math.sin(a)]); }
+      prof.push([R - DISK_RIM, H]);
+      const m = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), DISK_SEG), rimMat);
+      m.castShadow = true; m.receiveShadow = true;
+      return m;
+    })();
+    rotatingGroup.add(rim);
 
-    // 輪郭（上面・下面の縁だけ黒線）
-    const diskEdgesGeo = new THREE.EdgesGeometry(diskGeo, 15);
-    const diskEdgesMat = new THREE.LineBasicMaterial({ color: 0x111111 });
-    const diskEdges = new THREE.LineSegments(diskEdgesGeo, diskEdgesMat);
-    disk.add(diskEdges);
-
-    // 中心軸（円盤を貫通する円柱）：直径 0.5 マス = 半径 0.25
+    // 中心軸（回転台を貫く）：直径 0.5 マス = 半径 0.25（半径と、上のはし・下のはしの高さは前と同じ）。
+    // 見た目：鉄の色の 1 つの回転体。上のはしの角を丸める（つばは付けない。低くて太い軸につばを付けると、帽子の形に見えるため）。前は、濃い灰色の円柱に黒い輪郭の線
     const AXIS_R   = 0.25;
     const AXIS_TOP = DISK_H + 0.4;
     const AXIS_BOT = -1.8;
-    const AXIS_H   = AXIS_TOP - AXIS_BOT;
-    const axisGeo = new THREE.CylinderGeometry(AXIS_R, AXIS_R, AXIS_H, 32);
-    const axisMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.4, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
-    const axisMesh = new THREE.Mesh(axisGeo, axisMat);
-    axisMesh.position.set(0, (AXIS_TOP + AXIS_BOT) / 2, 0);
+    const axisMat = mstd(0x9aa2ac, 0.4, 0.35);
+    const axisMesh = (() => {
+      const r = AXIS_R, rr = 0.03;               // rr：上のはしの角の丸みの半径
+      // 断面（半径, 高さ）：下のはし → 外の面 → 上のはしの角の丸み → 上の面
+      const prof = [[0, AXIS_BOT], [r, AXIS_BOT]];
+      for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; prof.push([r - rr + rr * Math.cos(a), AXIS_TOP - rr + rr * Math.sin(a)]); }
+      prof.push([0, AXIS_TOP]);
+      const m = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 48), axisMat);
+      m.castShadow = true;
+      return m;
+    })();
     rotatingGroup.add(axisMesh);
-
-    // 軸の輪郭
-    const axisEdgesGeo = new THREE.EdgesGeometry(axisGeo, 30);
-    const axisEdgesMat = new THREE.LineBasicMaterial({ color: 0x222222 });
-    const axisEdges = new THREE.LineSegments(axisEdgesGeo, axisEdgesMat);
-    axisMesh.add(axisEdges);
 
     // ===== 回転台の制御 =====
     let diskRunning = false;
@@ -509,101 +569,155 @@
     let ballR     = AXIS_R + SPRING_L0; // 軸中心からの半径
     let ballRDot  = 0;                   // 半径方向速度
 
+    // ばね：針金を巻いた 1 本の管。長さ（軸の面から球のまん中まで）が変わるたびに、管の点を置き直す（のびても、針金の太さは変わらない）。
+    // 軸の面からまっすぐ出て、巻きに入り、球の手前でまっすぐに戻って、球の中へ入る。
+    // 前は、長さ 1 のばねを x の向きに引きのばしていた（針金も一緒に横へのびて、のびるほど平たい帯のように見えた）
+    const SPRING_COILS = 11, SPRING_COIL_R = 0.08, SPRING_WIRE_R = 0.013;   // 巻き数・巻きの半径・針金の半径
+    const SPRING_RINGS = SPRING_COILS * 24 + 16, SPRING_RAD = 8;            // 管の輪の数・輪 1 つの点の数
+    const _spP = Array.from({ length: SPRING_RINGS + 1 }, () => new THREE.Vector3());   // 管のまん中の線の点
+    const _spE = Array.from({ length: SPRING_RINGS + 1 }, () => new THREE.Vector3());   // その点での、巻きの外向き
+
     function makeSpringMesh() {
-      // x = 0〜1 の正規化ばね。scale.x で長さを制御する
-      const coils = 10, helixR = 0.055, segs = coils * 24;
-      const pts = [];
-      for (let i = 0; i <= segs; i++) {
-        const t = i / segs;
-        const a = t * coils * Math.PI * 2;
-        pts.push(new THREE.Vector3(t, Math.sin(a) * helixR, Math.cos(a) * helixR));
+      const nv = (SPRING_RINGS + 1) * SPRING_RAD;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+      geo.setAttribute('normal',   new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+      const idx = [];
+      for (let i = 0; i < SPRING_RINGS; i++) for (let j = 0; j < SPRING_RAD; j++) {
+        const a = i * SPRING_RAD + j, d = i * SPRING_RAD + (j + 1) % SPRING_RAD;
+        const b = a + SPRING_RAD, c = d + SPRING_RAD;
+        idx.push(a, d, b, b, d, c);
       }
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const geo   = new THREE.TubeGeometry(curve, segs, 0.010, 6, false);
-      const mat   = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.4, metalness: 0.6 });
-      const mesh  = new THREE.Mesh(geo, mat);
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, mstd(0x7b8591, 0.35, 0.4));   // ばねの鋼の色
       mesh.position.set(AXIS_R, BALL_Y, 0); // 軸表面から開始
-      mesh.scale.set(SPRING_L0, 1, 1);      // 初期スケール = 自然長
+      mesh.castShadow = true;
       return mesh;
+    }
+
+    // ばねの長さ（軸の面から球のまん中まで）に合わせて、管の点を置き直す
+    function setSpringLen(len) {
+      const m = springRef;
+      if (!m || m.userData.len === len) return;
+      m.userData.len = len;
+      const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal;
+      const x0 = -0.02;                                   // はじめの点は、軸の中に少し入れる（管の切り口を見せない）
+      const x1 = Math.max(0.04, len - BALL_R + 0.04);     // 終わりの点は、球の中に少し入れる
+      const lead = Math.min(0.07, x1 * 0.15);             // 両はしの、まっすぐな所の長さ
+      const xa = lead, xb = Math.max(xa + 0.01, x1 - 0.04 - lead);   // 巻きのはじめと終わり
+      const turns = SPRING_COILS * Math.PI * 2;
+      for (let i = 0; i <= SPRING_RINGS; i++) {
+        const x = x0 + (x1 - x0) * i / SPRING_RINGS;
+        const a = turns * Math.min(1, Math.max(0, (x - xa) / (xb - xa)));
+        // 巻きの両はしの 3/4 巻きで、巻きの半径を 0 からなめらかに広げる
+        let s = Math.min(1, Math.min(a, turns - a) / (Math.PI * 1.5));
+        s = s * s * (3 - 2 * s);
+        _spE[i].set(0, Math.sin(a), Math.cos(a));
+        _spP[i].set(x, SPRING_COIL_R * s * Math.sin(a), SPRING_COIL_R * s * Math.cos(a));
+      }
+      const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3();
+      for (let i = 0; i <= SPRING_RINGS; i++) {
+        const P = _spP[i], E = _spE[i];
+        T.subVectors(_spP[Math.min(SPRING_RINGS, i + 1)], _spP[Math.max(0, i - 1)]).normalize();
+        N.copy(E).addScaledVector(T, -E.dot(T)).normalize();
+        B.crossVectors(T, N);
+        for (let j = 0; j < SPRING_RAD; j++) {
+          const f = j / SPRING_RAD * Math.PI * 2, c = Math.cos(f), sn = Math.sin(f), k = i * SPRING_RAD + j;
+          const nx = c * N.x + sn * B.x, ny = c * N.y + sn * B.y, nz = c * N.z + sn * B.z;
+          pos.setXYZ(k, P.x + SPRING_WIRE_R * nx, P.y + SPRING_WIRE_R * ny, P.z + SPRING_WIRE_R * nz);
+          nor.setXYZ(k, nx, ny, nz);
+        }
+      }
+      pos.needsUpdate = true; nor.needsUpdate = true;
+      m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
     }
 
     function resetBall() {
       ballR    = AXIS_R + SPRING_L0;
       ballRDot = 0;
-      if (springRef) springRef.scale.x = SPRING_L0;
+      if (springRef) setSpringLen(SPRING_L0);
       if (ballRef)   ballRef.position.x = ballR;
     }
 
+    // 球（ばね）・観測者（外）・観測者（盤上）は、はじめから出して、いつも出しておく（前は、道具箱の「オブジェクト」の欄のボタンで出し入れしていた）。
+    // 2026-12-30 本人「…慣性力の時と同じように球（ばね）、観測者（盤上）、観測者（外）が常に押されている状態にして、これら三つのボタンを消してオブジェクトの欄を無くしてください。」
+    // 3 つとも、ページの終わり（描画ループを始める前）で 1 回だけ作る
     function spawnSpringBall() {
-      if (springBallGroup) {
-        rotatingGroup.remove(springBallGroup);
-        springBallGroup = null;
-        springRef = null;
-        ballRef   = null;
-        document.getElementById('toolSpringBall').classList.remove('active');
-        return;
-      }
+      if (springBallGroup) return;
 
       springBallGroup = new THREE.Group();
 
       springRef = makeSpringMesh();
       springBallGroup.add(springRef);
 
-      const ballGeo = new THREE.SphereGeometry(BALL_R, 24, 16);
-      const ballMat = new THREE.MeshStandardMaterial({ color: 0x4488ff, roughness: 0.3, metalness: 0.1 });
+      // 球（つやのある青。描画の赤いペン・矢印と見分けられる色のまま、明るくする。大きさは前と同じ）
+      const ballGeo = new THREE.SphereGeometry(BALL_R, 48, 32);
+      const ballMat = mstd(0x2f74d8, 0.25, 0.05);
       ballRef = new THREE.Mesh(ballGeo, ballMat);
       ballRef.position.set(AXIS_R + SPRING_L0, BALL_Y, 0);
+      ballRef.castShadow = true;
       springBallGroup.add(ballRef);
 
       resetBall();
       rotatingGroup.add(springBallGroup);
-      document.getElementById('toolSpringBall').classList.add('active');
     }
 
-    document.getElementById('toolSpringBall').addEventListener('click', spawnSpringBall);
-
     // ===== 観測者（外）=====
-    function buildPerson() {
-      const g = new THREE.Group();
-      const skinMat  = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.8 });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xdd4411, roughness: 0.7 });
-      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x5a4a30, roughness: 0.7 });
-      const hairMat  = new THREE.MeshStandardMaterial({ color: 0x221100, roughness: 0.9 });
+    // 人の色（外の観測者と盤上の観測者で同じ。慣性力・相対速度のページの人と同じ色）
+    const skinMat  = mstd(0xffccaa, 0.8);
+    const shirtMat = mstd(0xdd4411, 0.7);   // オレンジ赤
+    const pantsMat = mstd(0x4a4f63, 0.75);  // 青みのある灰色
+    const hairMat  = mstd(0x2a1a10, 0.9);
+    const shoeMat  = mstd(0x22252b, 0.7);
 
-      const legH = 0.36;
-      [-0.072, 0.072].forEach(lx => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.10, legH, 0.12), pantsMat);
-        leg.position.set(lx, legH / 2, 0);
-        g.add(leg);
-      });
-
-      const torsoH = 0.40;
-      const torsoY = legH + torsoH / 2;
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.26, torsoH, 0.16), shirtMat);
-      torso.position.set(0, torsoY, 0);
-      g.add(torso);
-
-      const armH = 0.33;
-      [-0.185, 0.185].forEach(ax => {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, armH, 0.10), shirtMat);
-        arm.position.set(ax, torsoY - 0.04, 0);
-        g.add(arm);
-      });
-
-      const neckY = legH + torsoH + 0.04;
-      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.10), skinMat);
-      neck.position.set(0, neckY, 0);
-      g.add(neck);
-
-      const headY = neckY + 0.08 / 2 + 0.23 / 2;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.23, 0.20), skinMat);
+    // 頭と髪（髪は後ろ（−z）へかたむけてかぶせる）。面は外向きだけなので、頭の中に置いたカメラからは写らない
+    function addHead(g, headY) {
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 18), skinMat);
       head.position.set(0, headY, 0);
       g.add(head);
-
-      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.06, 0.21), hairMat);
-      hair.position.set(0, headY + 0.23 / 2, 0);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 18, 0, Math.PI * 2, 0, 1.5), hairMat);
+      hair.position.set(0, headY, 0);
+      hair.rotation.x = -0.45;
       g.add(hair);
+    }
 
+    function buildPerson() {
+      const g = new THREE.Group();
+
+      // 見た目（2026-12-30）：丸い手足・丸い頭と髪・くつ（慣性力のページの人と同じ作り）。体の前は +z。前は、四角い積み木の形。
+      // 高さの割り振りは前と同じ（脚の付け根 0.36・肩 0.76・頭のまん中 0.955・背の高さ 約 1.1）。外カメラの目（頭のまん中の高さ）は、前と同じく頭の中に入る。
+      // 肩と腕は目よりずっと下に置く（外カメラに、自分の体が写りこまないように）
+      [-1, 1].forEach(s => {
+        // 脚とくつ
+        g.add(limb(V3(s * 0.066, 0.42, 0), V3(s * 0.066, 0.07, 0), 0.05, pantsMat));
+        const shoe = new THREE.Mesh(roundedBoxGeo(0.095, 0.055, 0.17, 2, 0.024), shoeMat);
+        shoe.position.set(s * 0.066, 0.0275, 0.03);
+        g.add(shoe);
+        // 腕と手
+        g.add(limb(V3(s * 0.15, 0.70, 0), V3(s * 0.178, 0.43, 0.012), 0.038, shirtMat));
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), skinMat);
+        hand.position.set(s * 0.18, 0.395, 0.014);
+        g.add(hand);
+      });
+
+      // 腰（ズボンの色。シャツのすその丸みは、この中にかくれる）
+      const hips = new THREE.Mesh(roundedBoxGeo(0.235, 0.14, 0.15, 3, 0.055), pantsMat);
+      hips.position.set(0, 0.40, 0);
+      g.add(hips);
+
+      // 胴体（前後に少し薄い）
+      const torso = limb(V3(0, 0.50, 0), V3(0, 0.655, 0), 0.115, shirtMat);
+      torso.scale.z = 0.74;
+      g.add(torso);
+
+      // 首
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.10, 14), skinMat);
+      neck.position.set(0, 0.80, 0);
+      g.add(neck);
+
+      addHead(g, 0.955);
+
+      shadowAll(g, true, false);
       return g;
     }
 
@@ -611,12 +725,7 @@
     let personExtGroup = null;
 
     function spawnPersonExt() {
-      if (personExtGroup) {
-        scene.remove(personExtGroup);
-        personExtGroup = null;
-        document.getElementById('toolPersonExt').classList.remove('active');
-        return;
-      }
+      if (personExtGroup) return;
       personExtGroup = buildPerson();
       personExtGroup.scale.setScalar(4);
       personExtGroup.position.copy(EXT_OBS_POS);
@@ -624,99 +733,79 @@
       const toOrigin = new THREE.Vector3(0, 0, 0).sub(EXT_OBS_POS);
       personExtGroup.rotation.y = Math.atan2(toOrigin.x, toOrigin.z);
       scene.add(personExtGroup);
-      document.getElementById('toolPersonExt').classList.add('active');
     }
-
-    document.getElementById('toolPersonExt').addEventListener('click', spawnPersonExt);
 
     // ===== 観測者（盤上）：椅子に座った姿勢 =====
     function buildSittingPersonOnChair() {
       const g = new THREE.Group();
-      const skinMat  = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.8 });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xdd4411, roughness: 0.7 });
-      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x5a4a30, roughness: 0.7 });
-      const hairMat  = new THREE.MeshStandardMaterial({ color: 0x221100, roughness: 0.9 });
-      const chairMat = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.8 });
 
-      const CHAIR_LEG_H = 0.35;
-      const SEAT_H      = 0.06;
-      const SEAT_TOP    = CHAIR_LEG_H + SEAT_H; // 0.41
+      // 見た目（2026-12-30）：外の観測者と同じ作りの人（丸い手足・丸い頭と髪・くつ）が、学校のいす（鉄のパイプの脚・木の座面と背もたれ）に座っている。
+      // 体の前は +z。座面の高さ（0.41）と頭のまん中の高さ（1.025）は前と同じ。前は、四角い積み木の形で、足は床に届いていなかった。
+      // 盤上カメラの目は、顔の前（体の前へ 0.4・高さ 1.0）に置かれる。ひざ・手・くつは、それより後ろか、ずっと下に置く（盤上カメラに、自分の体が写りこまないように）
+      const pipeMat = mstd(0xaeb6c0, 0.35, 0.4);   // いすのパイプ（鉄）
+      const woodMat = mstd(0xcf9a5c, 0.6);         // いすの座面と背もたれ（木）
+      const SEAT_TOP = 0.41;
 
-      // 椅子：4本脚
-      [[-0.12, -0.13], [-0.12, 0.13], [0.12, -0.13], [0.12, 0.13]].forEach(([cx, cz]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, CHAIR_LEG_H, 0.04), chairMat);
-        leg.position.set(cx, CHAIR_LEG_H / 2, cz);
-        g.add(leg);
-      });
-      // 椅子：座面
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.30, SEAT_H, 0.30), chairMat);
-      seat.position.set(0, CHAIR_LEG_H + SEAT_H / 2, 0);
+      // いす：座面（角の丸い板）
+      const seat = new THREE.Mesh(roundedBoxGeo(0.34, 0.035, 0.33, 2, 0.014), woodMat);
+      seat.position.set(0, SEAT_TOP - 0.0175, 0.005);
       g.add(seat);
-      // 椅子：背もたれ（人物の後ろ = -Z）
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.05), chairMat);
-      back.position.set(0, SEAT_TOP + 0.19, -0.13);
+      // いす：前の脚 2 本と、後ろの脚 2 本（後ろの脚は、そのまま背もたれの柱になる 1 本のパイプ）
+      [-1, 1].forEach(s => {
+        g.add(limb(V3(s * 0.15, 0.014, 0.15), V3(s * 0.145, SEAT_TOP - 0.03, 0.14), 0.013, pipeMat));
+        g.add(limb(V3(s * 0.15, 0.014, -0.155), V3(s * 0.145, SEAT_TOP + 0.37, -0.128), 0.013, pipeMat));
+      });
+      // いす：背もたれ（角の丸い板。人の後ろ = −z）
+      const back = new THREE.Mesh(roundedBoxGeo(0.33, 0.15, 0.022, 2, 0.01), woodMat);
+      back.position.set(0, SEAT_TOP + 0.275, -0.106);
       g.add(back);
 
-      // 太もも（水平・前方 +Z へ伸びる）
-      [-0.07, 0.07].forEach(tx => {
-        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.30), pantsMat);
-        thigh.position.set(tx, SEAT_TOP, 0.15);
-        g.add(thigh);
+      [-1, 1].forEach(s => {
+        // 太もも（水平・前 +z へ伸びる）と、すね（ひざから下へ）と、くつ（床に付く）
+        g.add(limb(V3(s * 0.066, SEAT_TOP + 0.05, 0), V3(s * 0.07, SEAT_TOP + 0.047, 0.29), 0.05, pantsMat));
+        g.add(limb(V3(s * 0.07, SEAT_TOP + 0.03, 0.295), V3(s * 0.07, 0.075, 0.295), 0.045, pantsMat));
+        const shoe = new THREE.Mesh(roundedBoxGeo(0.095, 0.055, 0.17, 2, 0.024), shoeMat);
+        shoe.position.set(s * 0.07, 0.0275, 0.325);
+        g.add(shoe);
+        // 腕（肩 → ひじ → 手首）と、ひざの上に置いた手
+        g.add(limb(V3(s * 0.15, SEAT_TOP + 0.36, 0), V3(s * 0.172, SEAT_TOP + 0.175, 0.035), 0.038, shirtMat));
+        g.add(limb(V3(s * 0.172, SEAT_TOP + 0.175, 0.035), V3(s * 0.105, SEAT_TOP + 0.135, 0.195), 0.034, shirtMat));
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), skinMat);
+        hand.position.set(s * 0.095, SEAT_TOP + 0.132, 0.225);
+        g.add(hand);
       });
-      // すね（垂直・膝から下）
-      [-0.07, 0.07].forEach(tx => {
-        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.30, 0.10), pantsMat);
-        shin.position.set(tx, SEAT_TOP - 0.15, 0.30);
-        g.add(shin);
-      });
-      // 胴体
-      const torsoH = 0.40;
-      const torsoY = SEAT_TOP + torsoH / 2 + 0.03;
-      const torso  = new THREE.Mesh(new THREE.BoxGeometry(0.26, torsoH, 0.16), shirtMat);
-      torso.position.set(0, torsoY, 0);
-      g.add(torso);
-      // 腕
-      [-0.185, 0.185].forEach(ax => {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.30, 0.10), shirtMat);
-        arm.position.set(ax, torsoY - 0.05, 0);
-        g.add(arm);
-      });
-      // 首
-      const neckY = SEAT_TOP + torsoH + 0.06;
-      const neck  = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.10), skinMat);
-      neck.position.set(0, neckY, 0);
-      g.add(neck);
-      // 頭
-      const headY = neckY + 0.04 + 0.115;
-      const head  = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.23, 0.20), skinMat);
-      head.position.set(0, headY, 0);
-      g.add(head);
-      // 髪
-      const hair  = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.06, 0.21), hairMat);
-      hair.position.set(0, headY + 0.115, 0);
-      g.add(hair);
 
+      // 腰（ズボンの色。シャツのすその丸みは、この中にかくれる）
+      const hips = new THREE.Mesh(roundedBoxGeo(0.235, 0.13, 0.16, 3, 0.055), pantsMat);
+      hips.position.set(0, SEAT_TOP + 0.07, -0.005);
+      g.add(hips);
+
+      // 胴体（前後に少し薄い）
+      const torso = limb(V3(0, SEAT_TOP + 0.16, 0), V3(0, SEAT_TOP + 0.315, 0), 0.115, shirtMat);
+      torso.scale.z = 0.74;
+      g.add(torso);
+
+      // 首
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.10, 14), skinMat);
+      neck.position.set(0, SEAT_TOP + 0.46, 0);
+      g.add(neck);
+
+      addHead(g, SEAT_TOP + 0.615);   // 頭のまん中の高さ 1.025（前と同じ）
+
+      shadowAll(g, true, false);
       return g;
     }
 
     let personDiskGroup = null;
 
     function spawnPersonDisk() {
-      if (personDiskGroup) {
-        rotatingGroup.remove(personDiskGroup);
-        personDiskGroup = null;
-        document.getElementById('toolPersonDisk').classList.remove('active');
-        return;
-      }
+      if (personDiskGroup) return;
       personDiskGroup = buildSittingPersonOnChair();
       // 円盤中心(0)と円盤端(半径5)の中点(x=2.5)の真横（Z 方向）に配置
       personDiskGroup.position.set(2.5, DISK_H, 3.5);
       personDiskGroup.rotation.y = Math.PI; // -Z 方向（ばね側）を向く
       rotatingGroup.add(personDiskGroup);   // 回転グループに追加 → 円盤と一緒に回る
-      document.getElementById('toolPersonDisk').classList.add('active');
     }
-
-    document.getElementById('toolPersonDisk').addEventListener('click', spawnPersonDisk);
 
     // ===== 描画ツール =====
     // デフォルトボードはカメラ前面に追従（fov=50°、距離8 → 縦≈7.5）
@@ -1620,7 +1709,7 @@
           if (ballR < AXIS_R + 0.01) { ballR = AXIS_R + 0.01; if (ballRDot < 0) ballRDot = 0; }
           if (ballR > maxR)           { ballR = maxR;           if (ballRDot > 0) ballRDot = 0; }
           // ビジュアル更新
-          springRef.scale.x = Math.max(0.01, ballR - AXIS_R);
+          setSpringLen(Math.max(0.01, ballR - AXIS_R));
           ballRef.position.x = ballR;
         }
       }
@@ -1667,6 +1756,10 @@
       controls.update();
       renderer.render(scene, camera);
     }
+    // 球（ばね）・観測者（外）・観測者（盤上）を出す（いつも出しておく。道具箱に、出し入れのボタンは無い）
+    spawnSpringBall();
+    spawnPersonExt();
+    spawnPersonDisk();
     tick();
   </script>
 <!-- 文字や絵の引きずりを始めさせない。始まるとブラウザが禁止のしるし（🚫）を出したまま

@@ -45,6 +45,12 @@
 
     .btn.active{ outline:2px solid rgba(120,170,255,.6); outline-offset:-2px; }
 
+    /* 上バーの「▶ 開始」「↺ リセット」。ページを移るリンク（遠心力）とは少し離して置く。 */
+    /* 開始のボタンは幅を決めておく（字が「⏹ 停止」に変わっても、右の「リセット」がずれないように） */
+    /* 行の高さも決めておく（ボタンは字の書体がリンクとちがい、記号の字で行の高さが変わる。決めないと、となりのリンクと高さがそろわない） */
+    #topStartStop{ margin-left:12px; min-width:72px; justify-content:center; white-space:nowrap; line-height:16px; }
+    #topReset{ white-space:nowrap; line-height:16px; }
+
     /* ===== 道具箱の開閉（初期は閉じる） ===== */
     #toolboxPanel{
       position: fixed;
@@ -173,6 +179,10 @@
       <a class="btn" href="../index.html">ホーム</a>
       <a class="btn active" href="inertial-force.html">慣性力</a>
       <a class="btn" href="centrifugal-force.html">遠心力</a>
+      <!-- 上バーの「▶ 開始」「↺ リセット」：道具箱の同じ名前のボタンと同じ動きで、字も一緒に変わる。道具箱をたたんだままでも、電車を動かせるように置く -->
+      <!-- （2026-12-30 本人「上バーの遠心力の右側に「開始」と「リセット」ボタンを作ってください。これは道具箱と同じもので道具箱を閉じた状態でも電車を動かせるようにするためです。」） -->
+      <button class="btn" id="topStartStop" type="button">▶ 開始</button>
+      <button class="btn" id="topReset" type="button">↺ リセット</button>
       <!-- 押すと、ブラウザのタブ・アドレスの帯とタスクバーを隠して、シミュだけを画面いっぱいに出す。いちばん右に寄せる（2026-10-16 本人「…シミュレーションだけの全画面にできる機能が欲しいです。」） -->
       <!-- LASER:BTN 上バーの「レーザー」：押すかキー L で、カーソルを光る赤い点（動かすと短い光の尾が残る）に切りかえる。全画面のすぐ左（2026-10-18 本人「光の尾が付くタイプで実装してください。」。正典は dev\laser\laser_btn.html） -->
       <button class="btn" id="btnLaser" type="button" style="margin-left:auto;order:98;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" title="カーソルを光る赤い点にして、映した画面の 1 か所を指せます（L キーでも切りかえられます）" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="#e5322d" stroke-opacity=".45" stroke-width="1.6"/><circle cx="8" cy="8" r="3.2" fill="#e5322d"/></svg><span>レーザー</span></button>
@@ -404,20 +414,16 @@
         <div id="trainControlGroup" class="is-open">
           <div class="row" style="align-items:center;margin-top:4px">
             <span class="lbl">a =</span>
-            <input class="num" id="trainAccelInput" type="number" value="2" min="-20" max="20" step="0.5" style="width:60px">
+            <input class="num" id="trainAccelInput" type="number" value="5" min="-10" max="10" step="0.5" style="width:60px">
             <span class="lbl">m/s²</span>
           </div>
           <div class="row">
             <button class="btn" id="trainStartStop">▶ 開始</button>
             <button class="btn" id="trainReset">↺ リセット</button>
           </div>
-          <div class="row">
-            <button class="btn" id="toolPerson">観測者（車内）</button>
-            <button class="btn" id="toolBall">球（車内）</button>
-          </div>
         </div>
         <div class="row">
-          <button class="btn" id="toolPersonExt">観測者（車外）</button>
+          <button class="btn" id="toolAfter">球の残像</button>
         </div>
       </div>
 
@@ -447,7 +453,6 @@
         </div>
         <div id="extCamOptions">
           <div class="row">
-            <button class="btn" id="toolTracking">追尾モード</button>
             <button class="btn" id="toolTrainOff">電車 OFF</button>
           </div>
         </div>
@@ -472,13 +477,16 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xffffff);
 
+    // 開いた直後の視点：車外の観測者の左うしろの上から、線路と左のはしの電車を見おろす（電車・木の列・車外の観測者の全部が画面に入る）。
+    // 2026-12-30 本人「開いた直後の始点を写真のようにすべてが収まるような視点にしてください。」。カメラの所と見る所は、
+    // 本人が自分で視点を回して決めた画面の写真に写った物（木の幹・球・車外の観測者）の位置に合う値（前は、カメラ (6, 5, 8)・見る所 (0, 0.5, 0)）
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-    camera.position.set(6, 5, 8);
+    camera.position.set(-27.39, 10.54, 52.92);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.target.set(0, 0.5, 0);
+    controls.target.set(-19.14, 0.5, 30.66);
 
     // カメラフラグ（ズーム/パンハンドラより先に宣言）
     let trainCamActive   = false;
@@ -549,24 +557,95 @@
     });
     window.addEventListener('pointercancel', (e) => { endShapeDraw(e); endSelectDrag(e); endGraphInk(e); });
 
-    // ライト
-    scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-    const dir = new THREE.DirectionalLight(0xffffff, 0.70);
-    dir.position.set(6, 10, 6);
+    // ライト：空と地面の照り返し（白っぽい光）と、斜め上からの日の光（床にやわらかい影を落とす）。
+    // 2026-12-29 本人「…登場するオブジェクトの見た目や質感、色合いをいまの基準に変更させてほしいです」。日の光の向きは前と同じ (6, 10, 6)
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd9e0ea, 1.7));
+    const dir = new THREE.DirectionalLight(0xffffff, 2.2);
+    dir.position.set(18, 30, 18);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    // 影を作る範囲：左へ伸ばした線路と木の列・線路から 40 マス離れて立つ車外の観測者まで入る大きさ（光から見た左右と上下。前は、どれも 27）
+    Object.assign(dir.shadow.camera, { left: -41, right: 23, top: 28, bottom: -17, near: 1, far: 90 });
+    dir.shadow.bias = -0.0004;
+    dir.shadow.normalBias = 0.03;
     scene.add(dir);
 
-    // 地面グリッド（長方形：X方向32、Z方向16）
+    // ===== 見た目の道具（材質・影・丸い棒・角の丸い箱。相対速度のページと同じ作り）=====
+    const mstd = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+    // 物は影を落とすだけにして、影を受けるのは床だけにする（屋根の影で車内が暗くならないように）
+    function shadowAll(obj, cast = true, receive = false) { obj.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = receive; } }); return obj; }
+    const _yUp = new THREE.Vector3(0, 1, 0);
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    // 2 点のあいだの丸い棒（腕・脚・胴）
+    function limb(p0, p1, r, mat) {
+      const d = new THREE.Vector3().subVectors(p1, p0), len = d.length();
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, len), 6, 14), mat);
+      m.position.copy(p0).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(_yUp, d.normalize());
+      return m;
+    }
+    // 角の丸い箱（three の RoundedBoxGeometry と同じ作り方。検査が使う写しの three.js にこの部品が無いので、ページの中に書く）
+    function roundedBoxGeo(width, height, depth, segments = 2, radius = 0.1) {
+      segments = segments * 2 + 1;
+      radius = Math.min(width / 2, height / 2, depth / 2, radius);
+      const geo = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments).toNonIndexed();
+      const pos = geo.attributes.position.array, nor = geo.attributes.normal.array;
+      const box = new THREE.Vector3(width, height, depth).divideScalar(2).subScalar(radius);
+      const p = new THREE.Vector3(), n = new THREE.Vector3(), half = 0.5 / segments;
+      for (let i = 0; i < pos.length; i += 3) {
+        p.fromArray(pos, i);
+        n.copy(p);
+        n.x -= Math.sign(n.x) * half; n.y -= Math.sign(n.y) * half; n.z -= Math.sign(n.z) * half;
+        n.normalize();
+        pos[i] = box.x * Math.sign(p.x) + n.x * radius;
+        pos[i + 1] = box.y * Math.sign(p.y) + n.y * radius;
+        pos[i + 2] = box.z * Math.sign(p.z) + n.z * radius;
+        nor[i] = n.x; nor[i + 1] = n.y; nor[i + 2] = n.z;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true;
+      return geo;
+    }
+    // 角の丸い四角の線（窓の穴・窓ガラス・窓のふち）。中心 (cx, cy)・半分の大きさ (hw, hh)・角の半径 r
+    function roundRectPath(P, cx, cy, hw, hh, r) {
+      r = Math.min(r, hw, hh);
+      P.moveTo(cx - hw + r, cy - hh);
+      P.lineTo(cx + hw - r, cy - hh); P.absarc(cx + hw - r, cy - hh + r, r, -Math.PI / 2, 0, false);
+      P.lineTo(cx + hw, cy + hh - r); P.absarc(cx + hw - r, cy + hh - r, r, 0, Math.PI / 2, false);
+      P.lineTo(cx - hw + r, cy + hh); P.absarc(cx - hw + r, cy + hh - r, r, Math.PI / 2, Math.PI, false);
+      P.lineTo(cx - hw, cy - hh + r); P.absarc(cx - hw + r, cy - hh + r, r, Math.PI, Math.PI * 1.5, false);
+      return P;
+    }
+
+    // 影だけを受ける床（白い背景とグリッドはそのまま。影の所だけ、うすく暗くなる）
     (function(){
-      const sizeX = 32, sizeZ = 16;
-      const divX  = 32, divZ  = 16;
+      const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false }));
+      shadowFloor.rotation.x = -Math.PI / 2;
+      shadowFloor.position.set(0, -0.005, 10);   // 奥は木の列の先、手前は車外の観測者の足もとの先まで
+      shadowFloor.receiveShadow = true;
+      shadowFloor.renderOrder = -1;   // 透ける物（窓ガラス・描画の板）より先に描く
+      scene.add(shadowFloor);
+    })();
+
+    // 地面の左右のはし（x）。電車は、この左のはしから右のはしまでを走る（左のはしは、前は −16）。
+    // 2026-12-30 本人「観測者を線路から40マスまで離して、電車のスタート位置をもっと左にすることはできますか？」。
+    // 観測者を遠くへ離すと、画面に入る範囲が広がる。そのぶん、左のはし（スタートの側）を左へ伸ばす。右のはしは前のまま
+    const GROUND_X_MIN = -31, GROUND_X_MAX = 16;
+
+    // 地面グリッド（長方形：X 方向は左のはしから右のはしまで、Z 方向は奥 −8 から手前 +44 まで。前は ±8。遠くに立つ車外の観測者の足もとまで、地面を続ける）
+    (function(){
+      const xMin = GROUND_X_MIN, xMax = GROUND_X_MAX, divX = xMax - xMin;
+      const zMin = -8, zMax = 44, divZ = zMax - zMin;
+      const DARK_X = -1;   // 濃いたての線の x（前と同じ線のまま）
       const pts = [];
       for (let i = 0; i <= divZ; i++){
-        const z = -sizeZ/2 + (i/divZ)*sizeZ;
-        pts.push(-sizeX/2, 0, z,  sizeX/2, 0, z);
+        const z = zMin + i;
+        pts.push(xMin, 0, z,  xMax, 0, z);
       }
       for (let i = 0; i <= divX; i++){
-        const x = -sizeX/2 + (i/divX)*sizeX;
-        pts.push(x, 0, -sizeZ/2,  x, 0, sizeZ/2);
+        const x = xMin + i;
+        pts.push(x, 0, zMin,  x, 0, zMax);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -575,7 +654,8 @@
       const cGrid   = new THREE.Color(0xc8d6e8);
       const totalLines = (divZ+1) + (divX+1);
       for (let i = 0; i < totalLines; i++){
-        const c = (i === Math.floor(divZ/2) || i === divZ + Math.floor(divX/2))
+        // 濃い線は、線路の線（z ＝ 0）と、たての 1 本（前と同じ線のまま）
+        const c = (i === -zMin || i === divZ + 1 + (DARK_X - xMin))
           ? cCenter : cGrid;
         colors.push(c.r, c.g, c.b, c.r, c.g, c.b);
       }
@@ -608,11 +688,12 @@
         const cone3 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.60, 8), leaf1Mat);
         cone3.position.y = 1.98;
         g.add(cone3);
+        shadowAll(g, true, false);   // 床に影を落とす
         return g;
       }
 
-      // z=-7 の列：x=-21〜+21、3刻み（元の-15〜+15に両端2本ずつ追加）
-      for (let x = -21; x <= 21; x += 3) {
+      // z=-7 の列：x=-36〜+21、3刻み（元の-15〜+15に両端2本ずつ追加。左は、地面の左のはしを伸ばしたぶんだけ足す）
+      for (let x = -36; x <= 21; x += 3) {
         const tree = buildTree();
         tree.position.set(x, 0, -7);
         scene.add(tree);
@@ -630,146 +711,242 @@
       // 内部の奥行き範囲: z = -1.0（奥壁）〜 z = +1.0（開口部・なし）
       // 内部の長さ範囲: x = -1.5（後端）〜 x = +1.5（前端）
 
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x2255aa, metalness: 0.25, roughness: 0.55, side: THREE.DoubleSide
-      });
+      // 見た目（2026-12-29 本人「…見た目や質感、色合いをいまの基準に」「形も変えていいです」）：白い外板に青い帯・クリーム色の内張り・ゆるい丸みの屋根・
+      // ふちの付いた窓・鉄の車輪。大きさと、窓・床・天井・車輪の位置は前と同じ（手前の壁が無く、車内が見えるのも同じ）。
+      // 壁は、外板（外の半分）と内張り（内の半分）の 2 枚重ね。どちらも窓の穴のあいた 1 枚の形
+      const TS = T / 2;                      // 外板・内張りの厚さ
+      const XH = 1.5, ZH = 1.0;              // 車体の長さ・奥行きの半分
+      const RC = T;                          // 奥の角の丸みの半径
+      const paintMat  = mstd(0xf4f6f9, 0.45, 0.05);   // 外板（白）
+      const bandMat   = mstd(0x2f74d8, 0.5, 0.05);    // 帯（青）
+      // 内張りと天井は、日の光が屋根でさえぎられる向きの面なので、自分の色を少し足して明るくする（車内が暗く写らないように）
+      const liningMat = mstd(0xf7f2e6, 0.85, 0, { emissive: 0xf7f2e6, emissiveIntensity: 0.16 });   // 内張り（クリーム色）
+      const ceilMat   = mstd(0xffffff, 0.9, 0, { emissive: 0xffffff, emissiveIntensity: 0.5 });     // 天井（白）
+      const floorMat  = mstd(0xb4bbc5, 0.85);         // 床
+      const roofMat   = mstd(0xcfd5dd, 0.55, 0.1);    // 屋根
+      const gasketMat = mstd(0x5a6470, 0.7);          // 窓の外のふち（ゴム）
+      const sashMat   = mstd(0xc9ced6, 0.4, 0.3);     // 窓の内のふち（銀色）
+      const frameMat  = mstd(0x8b939e, 0.6, 0.2);     // 台車フレーム
+      const wheelMat  = mstd(0x9aa2ac, 0.4, 0.35);    // 車輪（鉄）
       const winMat = new THREE.MeshStandardMaterial({
-        color: 0xaaddff, metalness: 0.15, roughness: 0.04,
-        transparent: true, opacity: 0.22,
+        color: 0xbfe6ff, metalness: 0.1, roughness: 0.05,
+        transparent: true, opacity: 0.25,
         depthWrite: false, side: THREE.DoubleSide
       });
 
-      // ── 床 ──
-      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(3.0, T, 2.0), bodyMat);
-      floorMesh.position.set(0, 0.5 + T/2, 0);
-      g.add(floorMesh);
-
       // ── 壁の共通寸法 ──
-      // 壁y範囲: 0.5〜1.95  窓y範囲: 1.075〜1.625（高さ0.55, 中心y=1.35）
+      // 壁y範囲: 0.5〜1.95  前後壁の窓: z=-0.5〜+0.5・y=1.075〜1.625  奥壁の窓: x=±0.75 を中心に幅0.7・y=1.15〜1.55
       const W_Y_BOT = 0.5, W_Y_TOP = 1.95;
-      const WIN_Y_BOT = 1.075, WIN_Y_TOP = 1.625; // 前後壁の窓
+      const WIN_END  = [[0, 1.35, 0.5, 0.275]];                               // [横の中心, 高さの中心, 横の半分, 高さの半分]
+      const WIN_BACK = [[-0.75, 1.35, 0.35, 0.2], [0.75, 1.35, 0.35, 0.2]];
+      const WIN_R = 0.06;                                                     // 窓の角の丸み
 
-      // ── 前壁・後壁（x=±1.5）：窓穴あき額縁 ──
-      // 窓: z=-0.5〜+0.5（幅1.0）、y=1.075〜1.625
-      // 額縁4ピース: 下・上・左(z<-0.5)・右(z>+0.5)
-      [{ x: 1.5 - T/2 }, { x: -1.5 + T/2 }].forEach(({ x }) => {
-        // 下
-        const bot = new THREE.Mesh(new THREE.BoxGeometry(T, WIN_Y_BOT - W_Y_BOT, 2.0), bodyMat);
-        bot.position.set(x, (W_Y_BOT + WIN_Y_BOT) / 2, 0);
-        g.add(bot);
-        // 上
-        const top = new THREE.Mesh(new THREE.BoxGeometry(T, W_Y_TOP - WIN_Y_TOP, 2.0), bodyMat);
-        top.position.set(x, (WIN_Y_TOP + W_Y_TOP) / 2, 0);
-        g.add(top);
-        // 左（z < -0.5）
-        const left = new THREE.Mesh(new THREE.BoxGeometry(T, WIN_Y_TOP - WIN_Y_BOT, 0.5), bodyMat);
-        left.position.set(x, (WIN_Y_BOT + WIN_Y_TOP) / 2, -0.75);
-        g.add(left);
-        // 右（z > +0.5）
-        const right = new THREE.Mesh(new THREE.BoxGeometry(T, WIN_Y_TOP - WIN_Y_BOT, 0.5), bodyMat);
-        right.position.set(x, (WIN_Y_BOT + WIN_Y_TOP) / 2, 0.75);
-        g.add(right);
+      // 窓の穴のあいた壁の板（1 枚の形）。横 u0〜u1・高さは壁いっぱい・厚さ t（板のまん中が z=0）
+      function wallGeo(u0, u1, t, wins) {
+        const s = new THREE.Shape();
+        s.moveTo(u0, W_Y_BOT); s.lineTo(u1, W_Y_BOT); s.lineTo(u1, W_Y_TOP); s.lineTo(u0, W_Y_TOP); s.closePath();
+        for (const [cu, cy, hu, hy] of wins) s.holes.push(roundRectPath(new THREE.Path(), cu, cy, hu, hy, WIN_R));
+        const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 6 });
+        geo.translate(0, 0, -t / 2);
+        return geo;
+      }
+
+      // ── 奥壁（z=-1.0）──
+      const backSkin = new THREE.Mesh(wallGeo(-(XH - RC), XH - RC, TS, WIN_BACK), paintMat);
+      backSkin.position.z = -ZH + TS / 2;
+      g.add(backSkin);
+      const backLining = new THREE.Mesh(wallGeo(-(XH - T), XH - T, TS, WIN_BACK), liningMat);
+      backLining.position.z = -ZH + TS + TS / 2;
+      g.add(backLining);
+
+      // ── 前壁・後壁（x=±1.5）──（板の横を z に向ける）
+      [1, -1].forEach(sx => {
+        const skinGeo = wallGeo(-(ZH - RC), ZH, TS, WIN_END); skinGeo.rotateY(-Math.PI / 2);
+        const skin = new THREE.Mesh(skinGeo, paintMat);
+        skin.position.x = sx * (XH - TS / 2);
+        g.add(skin);
+        const liningGeo = wallGeo(-(ZH - T), ZH, TS, WIN_END); liningGeo.rotateY(-Math.PI / 2);
+        const lining = new THREE.Mesh(liningGeo, liningMat);
+        lining.position.x = sx * (XH - TS - TS / 2);
+        g.add(lining);
+        // 奥の角（外板を丸くつなぐ）
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(RC, RC, W_Y_TOP - W_Y_BOT, 12, 1, true, sx > 0 ? Math.PI / 2 : Math.PI, Math.PI / 2), paintMat);
+        post.position.set(sx * (XH - RC), (W_Y_BOT + W_Y_TOP) / 2, -(ZH - RC));
+        g.add(post);
       });
 
-      // ── 奥壁（z=-1.0）：側面2窓穴あき額縁 ──
-      // 窓: x=±0.75、幅0.7（x: -1.1〜-0.4 / +0.4〜+1.1）、高さ0.4（y: 1.15〜1.55）
-      const SW_Y_BOT = 1.15, SW_Y_TOP = 1.55;
-      const sz = -1.0 + T / 2;
-      // 下帯
-      const swBot = new THREE.Mesh(new THREE.BoxGeometry(3.0, SW_Y_BOT - W_Y_BOT, T), bodyMat);
-      swBot.position.set(0, (W_Y_BOT + SW_Y_BOT) / 2, sz);
-      g.add(swBot);
-      // 上帯
-      const swTop = new THREE.Mesh(new THREE.BoxGeometry(3.0, W_Y_TOP - SW_Y_TOP, T), bodyMat);
-      swTop.position.set(0, (SW_Y_TOP + W_Y_TOP) / 2, sz);
-      g.add(swTop);
-      // 中央3ピース（窓の高さ帯）
-      const swMid = [
-        { w: 0.4, cx: -1.3 },   // 一番左
-        { w: 0.8, cx:  0.0 },   // 2窓の間
-        { w: 0.4, cx:  1.3 },   // 一番右
-      ];
-      swMid.forEach(({ w, cx }) => {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(w, SW_Y_TOP - SW_Y_BOT, T), bodyMat);
-        p.position.set(cx, (SW_Y_BOT + SW_Y_TOP) / 2, sz);
-        g.add(p);
-      });
+      // ── 帯（窓の下の青い帯）：前・奥・後ろの外まわりを、ひと続きに回る 1 つの形 ──
+      {
+        const o = 0.003, i = 0.01;             // 外板からの出と、内への食いこみ
+        const ro = RC + o, ri = RC - i, yc = ZH - RC;   // 形の座標は (x, −z)。yc は奥の角の中心
+        const ze = ZH - 0.004;                 // 開いた側のはしは、壁の切り口より少し引っこめる（切り口と同じ面に重ねない）
+        const s = new THREE.Shape();
+        s.moveTo(XH + o, -ze); s.lineTo(XH + o, yc);
+        s.absarc(XH - RC, yc, ro, 0, Math.PI / 2, false);
+        s.lineTo(-(XH - RC), yc + ro);
+        s.absarc(-(XH - RC), yc, ro, Math.PI / 2, Math.PI, false);
+        s.lineTo(-(XH + o), -ze); s.lineTo(-(XH - i), -ze); s.lineTo(-(XH - i), yc);
+        s.absarc(-(XH - RC), yc, ri, Math.PI, Math.PI / 2, true);
+        s.lineTo(XH - RC, yc + ri);
+        s.absarc(XH - RC, yc, ri, Math.PI / 2, 0, true);
+        s.lineTo(XH - i, -ze); s.closePath();
+        const geo = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false, curveSegments: 8 });
+        geo.rotateX(-Math.PI / 2);             // 押し出しの向きを上へ（形の y が −z になる）
+        const band = new THREE.Mesh(geo, bandMat);
+        band.position.y = 0.86;
+        g.add(band);
+      }
 
-      // ── 屋根 ──
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x1a3d7a, metalness: 0.2, roughness: 0.6 });
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.12, 2.08), roofMat);
-      roof.position.y = 1.98;
-      g.add(roof);
+      // ── 床と天井（内張りの内がわ。床の上面 y=0.57・天井の下面 y=1.92 は前と同じ）──
+      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(2 * (XH - T), T, 2 * ZH - T), floorMat);
+      floorMesh.position.set(0, 0.5 + T / 2, T / 2);
+      g.add(floorMesh);
+      const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(2 * (XH - T), 0.03, 2 * ZH - T), ceilMat);
+      ceilMesh.position.set(0, 1.92 + 0.015, T / 2);
+      g.add(ceilMesh);
 
-      // ── 窓ガラス（前後壁）──
-      [1.51, -1.51].forEach(xPos => {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 1.0), winMat);
-        win.position.set(xPos, 1.35, 0);
-        g.add(win);
-      });
+      // ── 屋根：ゆるい丸みのある 1 つの形（断面を、車体の長さだけ押し出す）──
+      {
+        const hw = 1.04, yb = 1.94, ye = 1.985, yt = 2.07, bev = 0.012, L = 3.05;
+        const rad = (hw * hw + (yt - ye) * (yt - ye)) / (2 * (yt - ye));   // 両はしと頂点を通る円の半径
+        const a = Math.asin(hw / rad);
+        const s = new THREE.Shape();
+        // 弧のはじめへは absarc が自分で線をつなぐ（はしの点を別に lineTo で打つと、ほぼ同じ点が 2 つ並び、面取りがそこで外へとび出す）
+        s.moveTo(-hw, yb); s.lineTo(hw, yb);
+        s.absarc(0, yt - rad, rad, Math.PI / 2 - a, Math.PI / 2 + a, false);
+        s.lineTo(-hw, yb);
+        const geo = new THREE.ExtrudeGeometry(s, { depth: L - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 2, curveSegments: 24 });
+        geo.translate(0, 0, -(L - 2 * bev) / 2);
+        geo.rotateY(Math.PI / 2);              // 押し出しの向きを車体の長さ（x）へ
+        g.add(new THREE.Mesh(geo, roofMat));
+      }
 
-      // ── 窓ガラス（奥壁）──
-      [-0.75, 0.75].forEach(xPos => {
-        const sWin = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.05), winMat);
-        sWin.position.set(xPos, 1.35, -1.01);
-        g.add(sWin);
-      });
+      // ── 窓ガラスと、そのふち（外はゴムのふち・内は銀色のふち）──
+      const panes = [];
+      function addWindows(wins, onEnd, sx) {
+        for (const [cu, cy, hu, hy] of wins) {
+          // off：壁の厚さのまん中から、外へ（＋）・内へ（−）のずれ
+          const put = (shape, t, mat, off) => {
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 6 });
+            geo.translate(0, 0, -t / 2);
+            const m = new THREE.Mesh(geo, mat);
+            if (onEnd) { geo.rotateY(-Math.PI / 2); m.position.x = sx * (XH - T / 2 + off); }
+            else m.position.z = -(ZH - T / 2 + off);
+            g.add(m);
+            return m;
+          };
+          const ring = (grow, shrink) => {
+            const s = roundRectPath(new THREE.Shape(), cu, cy, hu + grow, hy + grow, WIN_R + grow);
+            s.holes.push(roundRectPath(new THREE.Path(), cu, cy, hu - shrink, hy - shrink, WIN_R - shrink));
+            return s;
+          };
+          // ガラスは穴より少し小さくする（ガラスのふちを、穴の内がわの面と同じ面に重ねない。すきまは、ふちの輪が両がわから隠す）
+          panes.push(put(roundRectPath(new THREE.Shape(), cu, cy, hu - 0.004, hy - 0.004, WIN_R - 0.004), 0.012, winMat, 0));
+          put(ring(0.018, 0.012), 0.014, gasketMat, T / 2 + 0.002);
+          put(ring(0.016, 0.010), 0.012, sashMat, -(T / 2 + 0.001));
+        }
+      }
+      addWindows(WIN_BACK, false, 0);
+      addWindows(WIN_END, true, 1);
+      addWindows(WIN_END, true, -1);
 
       // ── 台車フレーム ──
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x333344, metalness: 0.4, roughness: 0.5 });
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.1, 2.0), frameMat);
+      const frame = new THREE.Mesh(roundedBoxGeo(2.9, 0.1, 1.96, 2, 0.03), frameMat);
       frame.position.y = 0.45;
       g.add(frame);
 
-      // ── 車輪（4つ）──
-      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.5, roughness: 0.4 });
+      // ── 車輪（4つ）：ふち・くぼんだ面・まん中の軸受けのある 1 つの回転体。左右の車輪は車軸でつなぐ ──
+      const wheelGeo = (() => {
+        const R = 0.2, hw = 0.075;             // 半径・幅の半分（前と同じ）
+        const prof = [[0, -hw - 0.012], [0.045, -hw - 0.012], [0.058, -hw], [0.07, -hw + 0.022], [0.15, -hw + 0.022], [0.165, -hw + 0.004], [R - 0.012, -hw], [R, -hw + 0.012],
+                      [R, hw - 0.012], [R - 0.012, hw], [0.165, hw - 0.004], [0.15, hw - 0.022], [0.07, hw - 0.022], [0.058, hw], [0.045, hw + 0.012], [0, hw + 0.012]];
+        const geo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 40);
+        geo.rotateX(Math.PI / 2);              // 回転体の軸を、車体の横（z）へ
+        return geo;
+      })();
       g.userData.wheels = [];
       [[-0.9, -0.85], [-0.9, 0.85], [0.9, -0.85], [0.9, 0.85]].forEach(([wx, wz]) => {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 20), wheelMat);
-        wheel.rotation.x = Math.PI / 2;
+        const wheel = new THREE.Mesh(wheelGeo, wheelMat);
         wheel.position.set(wx, 0.2, wz);
         g.add(wheel);
         g.userData.wheels.push(wheel);
       });
+      [-0.9, 0.9].forEach(wx => {
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 14), frameMat);
+        axle.rotation.x = Math.PI / 2;
+        axle.position.set(wx, 0.2, 0);
+        g.add(axle);
+      });
 
+      shadowAll(g, true, false);
+      panes.forEach(p => { p.castShadow = false; });   // 窓ガラスは影を落とさない
       return g;
     }
 
     // ===== 電車の物理状態 =====
-    const TRAIN_X_MIN = -16 + 2.25;
-    const TRAIN_X_MAX =  16 - 2.25;
-    const GROUND_WIDTH = 32; // グラウンド幅（-16〜+16）
-    let trainMirrorGroup  = null; // ビジュアルミラー（位置±32にオフセット）
-    let mirrorPendulumPivot = null; // ミラー側の振り子ピボット
+    // 電車の中心が動ける範囲：地面の左右のはしから、車体の半分（2.25）だけ内側
+    const TRAIN_X_MIN = GROUND_X_MIN + 2.25;
+    const TRAIN_X_MAX = GROUND_X_MAX - 2.25;
     const WHEEL_R = 0.2;
-    let trainVel = 0;
+    // 世界の縮尺：1 マス（世界の 1 単位）を 3 m とみなす。2026-12-29 本人「電車や車内の球を大きくして外の観測者からかなり離してみて欲しいです。
+    // イメージは現実世界で遠くの電車や新幹線を見ると遅く見える感じです」。電車だけを大きくすると、車内の人・木・マス目とつりあわなくなるので、
+    // 形はそのままにして、進む長さと振り子の糸の長さを縮尺で読みかえる（電車の長さ 4.5 マス ＝ 13.5 m。大きい物は、同じ加速度でもゆっくり動いて見える）
+    const WORLD_M = 3;
+    let trainVel = 0;            // 電車の速さ（m/s）
     let trainRunning = false;
+    let trainEnded = false;      // 線路の端まで走りきって、そこで止まっている
+    let runTime = 0;             // 走った時間（秒）。止めているあいだは進まない
     let prevTime = performance.now();
 
     function setTrainRunning(val) {
       trainRunning = val;
-      document.getElementById('trainStartStop').textContent = val ? '⏹ 停止' : '▶ 開始';
+      // 字は、道具箱のボタンと上バーのボタンの 2 つに一緒に書く
+      for (const id of ['trainStartStop', 'topStartStop']) document.getElementById(id).textContent = val ? '⏹ 停止' : '▶ 開始';
+    }
+
+    // 加速度の欄の値（m/s²）。打ちこんだ値も、欄の範囲（min〜max）に収めて使う。
+    // 欄の範囲は −10〜10（2026-12-30 本人「aの上限値を10にしましょう。」。その前は −20〜20 で、大きさが 16 以上だと、ゆれのはじめに球の上のはしが天井にかかる）
+    function trainAccel() {
+      const inp = document.getElementById('trainAccelInput');
+      let v = parseFloat(inp.value) || 0;
+      const lo = parseFloat(inp.min), hi = parseFloat(inp.max);
+      if (Number.isFinite(lo) && v < lo) v = lo;
+      if (Number.isFinite(hi) && v > hi) v = hi;
+      return v;
+    }
+
+    // 走り始める所：加速度が負なら右の端、そのほかは左の端（線路の中へ向かって走り出せる側の端）
+    function trainStartX() {
+      const a = trainAccel();
+      return a < 0 ? TRAIN_X_MAX : TRAIN_X_MIN;
     }
 
     function resetTrain() {
       if (!trainGroup) return;
       setTrainRunning(false);
       trainVel = 0;
-      trainGroup.position.x = TRAIN_X_MIN;
+      trainEnded = false;
+      runTime = 0;
+      trainGroup.position.x = trainStartX();
       ballAngle = 0; ballAngVel = 0;
       if (pendulumPivot) pendulumPivot.rotation.z = 0;
+      clearAfterimages();
+    }
+
+    // 線路の端まで来たら、そこで時間を止める（前は、端を抜けると反対の端から出てくるループだった。
+    // 2026-12-29 本人「電車がループする仕様が一番意味が分かりません」）
+    function endTrainRun(xEnd) {
+      trainGroup.position.x = xEnd;
+      trainEnded = true;
+      setTrainRunning(false);
     }
 
     function spawnTrain() {
       trainGroup = buildTrain();
       trainGroup.scale.set(1.5, 1.5, 1.5);
-      // X軸の左端（-16）に、車体の半分(2.25)だけ内側へ配置
+      // 地面の左のはしから、車体の半分(2.25)だけ内側へ配置
       trainGroup.position.set(TRAIN_X_MIN, 0, 0);
       scene.add(trainGroup);
-      // ミラーグループ作成（電車本体のビジュアルクローン・scaleも引き継がれる）
-      trainMirrorGroup = trainGroup.clone(true);
-      scene.add(trainMirrorGroup);
-      trainMirrorGroup.position.set(TRAIN_X_MIN - GROUND_WIDTH, 0, 0);
       trainVel = 0;
       setTrainRunning(false);
     }
@@ -783,114 +960,96 @@
     function buildPerson(floorY = FLOOR_Y) {
       const g = new THREE.Group();
 
-      const skinMat  = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.8 });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xdd4411, roughness: 0.7 }); // オレンジ赤
-      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x5a4a30, roughness: 0.7 }); // 茶色
-      const hairMat  = new THREE.MeshStandardMaterial({ color: 0x221100, roughness: 0.9 });
+      // 見た目（2026-12-29）：丸い手足・丸い頭と髪・くつ（相対速度のページの人と同じ作りと色）。体の前は +z。
+      // 高さの割り振りは前と同じ（脚の付け根 0.36・肩 0.76・頭のまん中 0.955・背の高さ 約 1.1）。車外カメラの目（高さ 0.92）は、前と同じく頭の中に入る。
+      // 肩と腕は目よりずっと下に置く（車外カメラを横に回しても、自分の体が写りこまないように）
+      const skinMat  = mstd(0xffccaa, 0.8);
+      const shirtMat = mstd(0xdd4411, 0.7);   // オレンジ赤
+      const pantsMat = mstd(0x4a4f63, 0.75);  // 青みのある灰色
+      const hairMat  = mstd(0x2a1a10, 0.9);
+      const shoeMat  = mstd(0x22252b, 0.7);
 
-      // 脚（左右）
-      const legH = 0.36;
-      [-0.072, 0.072].forEach(lx => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.10, legH, 0.12), pantsMat);
-        leg.position.set(lx, floorY + legH / 2, 0);
-        g.add(leg);
+      [-1, 1].forEach(s => {
+        // 脚とくつ
+        g.add(limb(V3(s * 0.066, floorY + 0.42, 0), V3(s * 0.066, floorY + 0.07, 0), 0.05, pantsMat));
+        const shoe = new THREE.Mesh(roundedBoxGeo(0.095, 0.055, 0.17, 2, 0.024), shoeMat);
+        shoe.position.set(s * 0.066, floorY + 0.0275, 0.03);
+        g.add(shoe);
+        // 腕と手
+        g.add(limb(V3(s * 0.15, floorY + 0.70, 0), V3(s * 0.178, floorY + 0.43, 0.012), 0.038, shirtMat));
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), skinMat);
+        hand.position.set(s * 0.18, floorY + 0.395, 0.014);
+        g.add(hand);
       });
 
-      // 胴体
-      const torsoH = 0.40;
-      const torsoY = floorY + legH + torsoH / 2;
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.26, torsoH, 0.16), shirtMat);
-      torso.position.set(0, torsoY, 0);
+      // 腰（ズボンの色。シャツのすその丸みは、この中にかくれる）
+      const hips = new THREE.Mesh(roundedBoxGeo(0.235, 0.14, 0.15, 3, 0.055), pantsMat);
+      hips.position.set(0, floorY + 0.40, 0);
+      g.add(hips);
+
+      // 胴体（前後に少し薄い）
+      const torso = limb(V3(0, floorY + 0.50, 0), V3(0, floorY + 0.655, 0), 0.115, shirtMat);
+      torso.scale.z = 0.74;
       g.add(torso);
 
-      // 腕（左右）
-      const armH = 0.33;
-      [-0.185, 0.185].forEach(ax => {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, armH, 0.10), shirtMat);
-        arm.position.set(ax, torsoY - 0.04, 0);
-        g.add(arm);
-      });
-
       // 首
-      const neckY = floorY + legH + torsoH + 0.04;
-      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.10), skinMat);
-      neck.position.set(0, neckY, 0);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.10, 14), skinMat);
+      neck.position.set(0, floorY + 0.80, 0);
       g.add(neck);
 
-      // 頭
-      const headY = neckY + 0.08 / 2 + 0.23 / 2; // 首上端 + 頭半分
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.23, 0.20), skinMat);
+      // 頭と髪（髪は後ろ（−z）へかたむけてかぶせる）
+      const headY = floorY + 0.955;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 18), skinMat);
       head.position.set(0, headY, 0);
       g.add(head);
-
-      // 髪（頭の上）
-      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.06, 0.21), hairMat);
-      hair.position.set(0, headY + 0.23 / 2, 0);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 18, 0, Math.PI * 2, 0, 1.5), hairMat);
+      hair.position.set(0, headY, 0);
+      hair.rotation.x = -0.45;
       g.add(hair);
 
+      shadowAll(g, true, false);
       return g;
     }
 
+    // 車内の観測者・車外の観測者・車内の球は、はじめから出して、いつも出しておく（前は、道具箱のボタンで出し入れしていた）。
+    // 2026-12-30 本人「デフォルトで観測者（車内）、観測者（車外）、球（車内）が押されている状態にして、それらのボタンを道具箱から消して常に表示されるようにしてください。」
+    // 3 つとも、ページの終わり（描画ループを始める前）で 1 回だけ作る
     function spawnPerson() {
-      if (!trainGroup) return;
-      if (personGroup) {
-        trainGroup.remove(personGroup);
-        // ミラーからも削除
-        if (trainMirrorGroup && trainMirrorGroup.userData.personMirror) {
-          trainMirrorGroup.remove(trainMirrorGroup.userData.personMirror);
-          trainMirrorGroup.userData.personMirror = null;
-        }
-        personGroup = null;
-        document.getElementById('toolPerson').classList.remove('active');
-        return;
-      }
+      if (!trainGroup || personGroup) return;
       personGroup = buildPerson();
       // 車内中心より進行方向（+X）と反対側（-X）寄り
       personGroup.position.set(-0.55, 0, 0);
       trainGroup.add(personGroup);
-      // ミラーにも人を追加
-      if (trainMirrorGroup) {
-        if (trainMirrorGroup.userData.personMirror) {
-          trainMirrorGroup.remove(trainMirrorGroup.userData.personMirror);
-        }
-        const pm = personGroup.clone(true);
-        pm.position.copy(personGroup.position);
-        trainMirrorGroup.add(pm);
-        trainMirrorGroup.userData.personMirror = pm;
-      }
-      document.getElementById('toolPerson').classList.add('active');
     }
-
-    document.getElementById('toolPerson').addEventListener('click', spawnPerson);
 
     // ===== 車外観測者 =====
     let personExtGroup = null;
-    const EXT_OBS_POS = new THREE.Vector3(-1, 0, 7); // 地面上の配置位置
+    // 車外の観測者は、線路からかなり離して置く（はじめは線路から 7 マス。近いと、電車の前と後ろの壁で球が隠れ、電車が速く横切って見えた）。
+    // 線路に真っすぐ向いて立つ。線路からの遠さは 40 マス（2026-12-30 本人「観測者を線路から40マスまで離して…」。その前は 27.5 マス）
+    // 立つ所は、地面の左のはしから数えて 24 マス目のまん中（走る区間のまん中の正面）。
+    // 2026-12-30 本人「外の観測者が現在左から17マス目あたりに立っていると思いますが、24マス目に立たせてほしいです。」
+    // （その前は x ＝ −14.2：道具箱を開いたまま、走り始めから端で止まるまでが、車外カメラの画面の道具箱の右に全部入る所）
+    const EXT_OBS_POS = new THREE.Vector3(GROUND_X_MIN + 23.5, 0, 40); // 地面上の配置位置（x ＝ −7.5）
+    const EXT_OBS_AIM = new THREE.Vector3(EXT_OBS_POS.x, 0, 0); // はじめに見る所（線路の上の、観測者の正面の点）
 
     function spawnPersonExt() {
-      if (personExtGroup) {
-        scene.remove(personExtGroup);
-        personExtGroup = null;
-        document.getElementById('toolPersonExt').classList.remove('active');
-        return;
-      }
+      if (personExtGroup) return;
       personExtGroup = buildPerson(0); // 地面 y=0 を床面とする
       personExtGroup.position.copy(EXT_OBS_POS);
-      // (0,0,-7) から原点 (0,0,0) 方向（+Z）を向かせる
-      const toOrigin = new THREE.Vector3(0, 0, 0).sub(EXT_OBS_POS);
-      personExtGroup.rotation.y = Math.atan2(toOrigin.x, toOrigin.z);
+      // 線路に真っすぐ向かせる（体の前は +z なので、見る所への向きに回す）
+      const toAim = EXT_OBS_AIM.clone().sub(EXT_OBS_POS);
+      personExtGroup.rotation.y = Math.atan2(toAim.x, toAim.z);
       scene.add(personExtGroup);
-      document.getElementById('toolPersonExt').classList.add('active');
     }
 
-    document.getElementById('toolPersonExt').addEventListener('click', spawnPersonExt);
-
     // ===== 振り子（吊り下げ球）=====
-    const PEND_L      = 0.80;  // 糸の長さ（world単位≒m）
+    const PEND_L      = 0.80;  // 糸の長さ（電車の部品の単位。電車の倍率 1.5 と縮尺 WORLD_M を掛けると m）
     const PEND_G      = 9.8;
     const PEND_ZETA   = 0.30;  // 減衰比
     const PEND_CEIL_Y = 1.92;  // 天井下面 Y（trainGroup ローカル）
     const PEND_X      = 0.50;  // 進行方向（+X）寄り
+    const PEND_BALL_R = 0.15;  // 球の半径（前は 0.084。遠くの観測者からも見えるように大きくする）
+    const PEND_STR_R  = 0.014; // 糸の半径（前は 0.012。太くしすぎると、車内カメラで棒のように見える）
     let pendulumPivot = null;
     let ballAngle    = 0;      // rad、正 = 後方（−X 側）への傾き
     let ballAngVel   = 0;      // rad/s
@@ -899,54 +1058,86 @@
       const pivot = new THREE.Object3D();
       pivot.position.set(PEND_X, PEND_CEIL_Y, 0);
 
-      // 糸
-      const strMat = new THREE.MeshStandardMaterial({ color: 0xddddcc, roughness: 0.9 });
+      // 糸（明るい内張りの前でも見える、濃いめの灰色。長さは前と同じ）
+      const strMat = mstd(0x5f6874, 0.8);
       const str = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, PEND_L, 8),
+        new THREE.CylinderGeometry(PEND_STR_R, PEND_STR_R, PEND_L, 12),
         strMat
       );
       str.position.set(0, -PEND_L / 2, 0);
       pivot.add(str);
 
-      // 球
-      const ballMat = new THREE.MeshStandardMaterial({ color: 0xff3333, metalness: 0.35, roughness: 0.4 });
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.084, 16, 12), ballMat);
+      // 球（つやのある赤）
+      const ballMat = mstd(0xe5352b, 0.25, 0.05);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(PEND_BALL_R, 40, 28), ballMat);
       ball.position.set(0, -PEND_L, 0);
+      ball.castShadow = true;
       pivot.add(ball);
-      pivot.userData.ball = ball; // 追尾用に参照を保存
+
+      // 天井の留め具（小さな玉。振り子が振れても形が変わらない。「電車 OFF」では電車と一緒に消える）
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), mstd(0x8b939e, 0.5, 0.2));
+      pivot.add(knob);
+      pivot.userData.ball = ball; // 球への参照を保存（残像・「電車 OFF」などが読む）
       pivot.userData.str  = str;  // 電車OFFでも紐を表示するため
 
       return pivot;
     }
 
     function spawnBall() {
-      if (!trainGroup) return;
-      if (pendulumPivot) {
-        trainGroup.remove(pendulumPivot);
-        // ミラーからも削除
-        if (trainMirrorGroup && mirrorPendulumPivot) {
-          trainMirrorGroup.remove(mirrorPendulumPivot);
-          mirrorPendulumPivot = null;
-        }
-        pendulumPivot = null;
-        ballAngle = 0; ballAngVel = 0;
-        document.getElementById('toolBall').classList.remove('active');
-        return;
-      }
+      if (!trainGroup || pendulumPivot) return;
       pendulumPivot = buildPendulum();
       trainGroup.add(pendulumPivot);
-      // ミラーにも振り子を追加（回転をtickで同期）
-      if (trainMirrorGroup) {
-        if (mirrorPendulumPivot) trainMirrorGroup.remove(mirrorPendulumPivot);
-        mirrorPendulumPivot = buildPendulum();
-        mirrorPendulumPivot.userData.isPendulumPivot = true;
-        trainMirrorGroup.add(mirrorPendulumPivot);
-      }
       ballAngle = 0; ballAngVel = 0;
-      document.getElementById('toolBall').classList.add('active');
     }
 
-    document.getElementById('toolBall').addEventListener('click', spawnBall);
+    // ===== 球の残像（走った時間の 1 秒ごとに、そのときの球の位置へ、うすい球を残す）=====
+    // 地面から見た球の動き（間隔がだんだん広がる ＝ 加速している）を、止めた絵でも読めるようにする。
+    // 残像は地面に置く（電車と一緒には動かない）。車内カメラでは出さない（車内から見ると球は動かないので、残像は球に重なるだけ）
+    const AFTER_DT  = 1.0;    // 残す間隔（秒）
+    const AFTER_MAX = 60;     // 残す数の上限（越えたら古い物から消す）
+    let afterOn   = false;
+    let afterNext = 0;        // 次に残す時刻（走った時間）
+    const afterGroup = new THREE.Group();
+    scene.add(afterGroup);
+    const afterGeo = new THREE.SphereGeometry(PEND_BALL_R * 1.5, 28, 20);   // 球と同じ大きさ（電車の倍率 1.5 を掛けた世界の大きさ）
+    const afterMat = new THREE.MeshStandardMaterial({ color: 0xe5352b, roughness: 0.5, transparent: true, opacity: 0.58, depthWrite: false });   // 遠くから木の前でも読める濃さ
+    const _afterP0 = new THREE.Vector3(), _afterP1 = new THREE.Vector3(), _afterP = new THREE.Vector3();
+    const _trainCamBtn = document.getElementById('toolTrainCam');   // 車内カメラのボタン（押してあるあいだは、残像を出さない）
+
+    function clearAfterimages() {
+      while (afterGroup.children.length) afterGroup.remove(afterGroup.children[0]);
+      afterNext = Math.ceil(runTime / AFTER_DT - 1e-9) * AFTER_DT;   // 次のちょうどの秒から残す（走る前なら 0 秒 ＝ はじめの位置から）
+    }
+
+    function addAfterimage(p) {
+      const last = afterGroup.children[afterGroup.children.length - 1];
+      if (last && last.position.distanceToSquared(p) < 1e-6) return;        // 動いていないあいだは、同じ所に重ねない
+      if (afterGroup.children.length >= AFTER_MAX) afterGroup.remove(afterGroup.children[0]);
+      const m = new THREE.Mesh(afterGeo, afterMat);
+      m.position.copy(p);
+      afterGroup.add(m);
+    }
+
+    // tick から呼ぶ。t0 は電車を動かす前の時刻、_afterP0 は動かす前の球の位置。
+    // ちょうどの秒がこのコマの中にあれば、コマの前後の球の位置のあいだを割って、その時刻の位置に残す
+    function stepAfterimages(ballMesh, t0) {
+      if (ballMesh) ballMesh.getWorldPosition(_afterP1);
+      while (afterNext <= runTime + 1e-9) {
+        if (ballMesh) {
+          const k = runTime > t0 ? THREE.MathUtils.clamp((afterNext - t0) / (runTime - t0), 0, 1) : 0;
+          addAfterimage(_afterP.lerpVectors(_afterP0, _afterP1, k));
+        }
+        afterNext += AFTER_DT;
+      }
+    }
+
+    function setAfterOn(val) {
+      afterOn = val;
+      document.getElementById('toolAfter').classList.toggle('active', val);
+      clearAfterimages();
+    }
+
+    document.getElementById('toolAfter').addEventListener('click', () => setAfterOn(!afterOn));
 
     // ===== 車内カメラ（電車追従・真横視点）=====
     const CAM_SIDE_Z_DEFAULT = 2.7;  // 電車横からの距離（初期値）
@@ -988,7 +1179,6 @@
         // 排他：車外カメラをオフ（カメラ移動なし・フラグとUI更新のみ）
         if (extObsCamActive) {
           extObsCamActive = false;
-          setTracking(false);
           setTrainOff(false);
           document.getElementById('toolExtObsCam').classList.remove('active');
           document.getElementById('extCamOptions').classList.remove('is-open');
@@ -1019,29 +1209,20 @@
     // 人物の目線高さ（buildPerson の各パーツ計算に合わせた値）
     const EXT_EYE_Y = 0.92;
 
+    // 「追尾モード」（車外カメラが球を追って向きを変える）のボタンは無い（2026-12-30 本人「追尾モードボタンを消してください。」）。
+    // この印はいつも false のままで、コマごとの計算の中の、球を追う枝は使われない
     let trackingActive = false;
     let trainOffActive = false;
-
-    function setTracking(val) {
-      trackingActive = val;
-      document.getElementById('toolTracking').classList.toggle('active', val);
-    }
 
     function setTrainOff(val) {
       trainOffActive = val;
       document.getElementById('toolTrainOff').classList.toggle('active', val);
-      const ball       = pendulumPivot       ? pendulumPivot.userData.ball       : null;
-      const mirrorBall = mirrorPendulumPivot ? mirrorPendulumPivot.userData.ball : null;
-      const str        = pendulumPivot       ? pendulumPivot.userData.str        : null;
-      const mirrorStr  = mirrorPendulumPivot ? mirrorPendulumPivot.userData.str  : null;
-      [trainGroup, trainMirrorGroup].forEach(g => {
-        if (!g) return;
-        g.traverse(obj => {
-          if (!(obj instanceof THREE.Mesh)) return;
-          if (obj === ball || obj === mirrorBall) return;
-          if (obj === str  || obj === mirrorStr)  return;
-          obj.visible = !val;
-        });
+      const ball = pendulumPivot ? pendulumPivot.userData.ball : null;
+      const str  = pendulumPivot ? pendulumPivot.userData.str  : null;
+      if (trainGroup) trainGroup.traverse(obj => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        if (obj === ball || obj === str) return;
+        obj.visible = !val;
       });
     }
 
@@ -1049,7 +1230,7 @@
       extObsCamActive = active;
       document.getElementById('toolExtObsCam').classList.toggle('active', active);
       document.getElementById('extCamOptions').classList.toggle('is-open', active);
-      if (!active) { setTracking(false); setTrainOff(false); }
+      if (!active) setTrainOff(false);
       if (active) {
         // 排他：車内カメラをオフ（カメラ移動なし・フラグとUI更新のみ）
         if (trainCamActive) {
@@ -1057,9 +1238,9 @@
           document.getElementById('toolTrainCam').classList.remove('active');
         }
         controls.enableRotate = false;
-        // ヨーリセット・初期注視方向を計算（EXT_OBS_POS → 原点）
+        // ヨーリセット・初期注視方向を計算（EXT_OBS_POS → 線路の上の正面の点）
         extObsYaw = 0;
-        const baseDir = new THREE.Vector3(0, 0, 0).sub(EXT_OBS_POS).normalize();
+        const baseDir = EXT_OBS_AIM.clone().sub(EXT_OBS_POS).normalize();
         extObsBaseAngle = Math.atan2(baseDir.x, baseDir.z);
         // 遷移中は extObsCamActive=false にして animate loop での上書きを防ぐ
         extObsCamActive = false;
@@ -1084,18 +1265,27 @@
     document.getElementById('toolExtObsCam').addEventListener('click', () => {
       setExtObsCam(!extObsCamActive);
     });
-    document.getElementById('toolTracking').addEventListener('click', () => {
-      setTracking(!trackingActive);
-    });
     document.getElementById('toolTrainOff').addEventListener('click', () => {
       setTrainOff(!trainOffActive);
     });
-    document.getElementById('trainStartStop').addEventListener('click', () => {
+    // 「▶ 開始／⏹ 停止」の動き。道具箱のボタンと、上バーのボタンの両方から呼ぶ
+    function toggleTrainRun() {
       if (!trainGroup) return;
+      // 端まで走りきったあとの「▶ 開始」は、はじめから走り直す。まだ走っていないときは、いまの加速度の向きに合う端から走り出す
+      if (!trainRunning && (trainEnded || runTime === 0)) resetTrain();
       setTrainRunning(!trainRunning);
       prevTime = performance.now(); // dt リセットで初回フレームが大きくなるのを防ぐ
+    }
+    for (const id of ['trainStartStop', 'topStartStop']) document.getElementById(id).addEventListener('click', toggleTrainRun);
+    for (const id of ['trainReset', 'topReset']) document.getElementById(id).addEventListener('click', resetTrain);
+    // 走る前に加速度の正負を変えたら、走り出す側の端へ置き直す（負なら右の端から左へ走る）
+    document.getElementById('trainAccelInput').addEventListener('change', () => {
+      // 欄の範囲の外の値を打ちこんだら、欄の字も、収めた値に書き直す（使う値と、欄に見える値をそろえる）
+      const inp = document.getElementById('trainAccelInput');
+      const typed = parseFloat(inp.value);
+      if (Number.isFinite(typed) && typed !== trainAccel()) inp.value = String(trainAccel());
+      if (trainGroup && !trainRunning && !trainEnded && runTime === 0) resetTrain();
     });
-    document.getElementById('trainReset').addEventListener('click', resetTrain);
 
     // ===== 描画ツール =====
     const INK_BOARD_CENTER = new THREE.Vector3(0, 1.5, 0.05);
@@ -1580,30 +1770,33 @@
 
       // ===== 電車の物理更新 =====
       if (trainGroup && trainRunning) {
-        const a = parseFloat(document.getElementById('trainAccelInput').value) || 0;
+        const a = trainAccel();
+        const ballMesh = pendulumPivot ? pendulumPivot.userData.ball : null;
+        if (afterOn && ballMesh) ballMesh.getWorldPosition(_afterP0);   // 動かす前の球の位置（残像を、ちょうどの秒の位置に置くため）
+        const t0 = runTime;
         trainVel += a * dt;
-        const dx = trainVel * dt;
+        const dx = trainVel * dt / WORLD_M;                             // 速さ（m/s）を、マス目の長さに直して進める
         trainGroup.position.x += dx;
-
+        runTime += dt;
 
         // 振り子（加速中）
         if (pendulumPivot) {
           const phiEq  = Math.atan2(a, PEND_G);
           const gEff   = Math.hypot(PEND_G, a);
-          const omPend = Math.sqrt(gEff / (PEND_L * 1.5));
+          const omPend = Math.sqrt(gEff / (PEND_L * 1.5 * WORLD_M));    // 糸の長さ（m）＝ 部品の長さ × 電車の倍率 × 縮尺
           const psi    = ballAngle - phiEq;
           ballAngVel += (-(omPend * omPend * psi) - 2 * PEND_ZETA * omPend * ballAngVel) * dt;
           ballAngle  += ballAngVel * dt;
           pendulumPivot.rotation.z = -ballAngle; // 正 = 後方傾き → Z軸負回転
         }
 
-        // 端を抜けたらループ（ミラーによるシームレス効果）
-        if (trainGroup.position.x > TRAIN_X_MAX + 4.6) {
-          trainGroup.position.x -= GROUND_WIDTH;
-        } else if (trainGroup.position.x < TRAIN_X_MIN - 4.6) {
-          trainGroup.position.x += GROUND_WIDTH;
-        }
+        // 線路の端まで来たら、そこで止める（外へ向かって進んでいるときだけ。端から中へ走り出すときは止めない）
+        if (trainGroup.position.x >= TRAIN_X_MAX && trainVel > 0) endTrainRun(TRAIN_X_MAX);
+        else if (trainGroup.position.x <= TRAIN_X_MIN && trainVel < 0) endTrainRun(TRAIN_X_MIN);
+
+        if (afterOn) stepAfterimages(ballMesh, t0);
       }
+      afterGroup.visible = afterOn && !_trainCamBtn.classList.contains('active');   // 車内カメラでは残像を出さない
 
       // ===== カメラ遷移処理 =====
       if (camTrans) {
@@ -1651,18 +1844,6 @@
         camera.position.set(tx, CAM_SIDE_Y, trainCamZ);
       }
 
-      // ミラーグループの位置・振り子を同期
-      if (trainGroup && trainMirrorGroup) {
-        const mirrorOffset = trainGroup.position.x >= 0 ? -GROUND_WIDTH : GROUND_WIDTH;
-        const mx = trainGroup.position.x + mirrorOffset;
-        trainMirrorGroup.position.x = mx;
-        // 地面範囲（x: -16〜+16）の外では非表示
-        trainMirrorGroup.visible = (mx > -18.5 && mx < 18.5);
-        if (pendulumPivot && mirrorPendulumPivot) {
-          mirrorPendulumPivot.rotation.z = pendulumPivot.rotation.z;
-        }
-      }
-
       // テクスチャ更新（pointermoveのたびではなく1フレーム1回）
       if (inkDirty)   { if (inkBoardTexture)   inkBoardTexture.needsUpdate   = true; inkDirty   = false; }
       if (shapeDirty) { if (shapeBoardTexture) shapeBoardTexture.needsUpdate = true; shapeDirty = false; }
@@ -1670,6 +1851,8 @@
       controls.update();
       renderer.render(scene, camera);
     }
+    // 車内の観測者・車内の球・車外の観測者を、はじめから出す（出し入れのボタンは無い。上の spawnPerson の注）
+    spawnPerson(); spawnBall(); spawnPersonExt();
     tick();
   </script>
 <!-- 文字や絵の引きずりを始めさせない。始まるとブラウザが禁止のしるし（🚫）を出したまま
