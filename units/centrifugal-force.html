@@ -105,6 +105,17 @@
      横取りされる（CLAUDE.md §8-21）。入力欄の中だけは選べるままにしておく */
   #app{user-select:none}
   #app input,#app textarea,#app select{user-select:auto}
+
+  /* 描いたペンの線の上の右クリックの札の、色の丸と「実線」「点線」（式の導き方・慣性力と同じ形。板の塊 584）。選んでいる物は、丸のまわりの紺の輪・ボタンの地の色で見せる */
+  .inkRow{display:flex;align-items:center;gap:8px;padding:6px 10px}
+  .inkSwatch{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(26,32,64,0.30);cursor:pointer;padding:0;flex:none}
+  .inkSwatch.on{box-shadow:0 0 0 2px #1a2040}
+  .inkLineBtn{display:flex;align-items:center;gap:6px;border:1px solid transparent;background:none;padding:5px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:#1a2040;white-space:nowrap;font-family:inherit}
+  .inkLineBtn.on{background:rgba(70,90,160,0.14);border-color:rgba(70,90,160,0.40)}
+  .inkSep{height:1px;margin:2px 6px;background:rgba(70,90,160,0.20)}
+  /* 道具箱の「描画」の欄の、ペンの線の「↶」「↷」：字 1 つの小さなボタンにして、「ペンを全消し」の左に並べる。押せないあいだは薄くする */
+  .row .btn.hist{flex:0 0 auto;min-width:40px;font-size:16px;line-height:1;padding-left:0;padding-right:0}
+  .btn:disabled{opacity:.4;cursor:default}
   </style>
   <script type="importmap">
   {
@@ -119,6 +130,21 @@
 <body>
   <div id="app">
     <canvas id="c"></canvas>
+
+    <!-- 右クリックの札（描いた矢印・ペンの線を消す・色と線の種類を変える）。線か矢印の色の丸（図形描画モジュールの色の表 INK_COLORS から作る）と「実線」「点線」を出す（ペンの線は式の導き方・慣性力と同じ形：板の塊 584。矢印にも出す形：板の塊 585） -->
+    <div id="particleContextMenu" style="display:none;position:fixed;z-index:600;background:rgba(240,243,252,0.97);border:1px solid rgba(70,90,160,0.30);border-radius:10px;box-shadow:0 4px 14px rgba(20,30,60,0.18);padding:4px;">
+      <div id="inkStyleRows" style="display:none">
+        <div id="inkColorRow" class="inkRow" role="group" aria-label="線の色"></div>
+        <div id="inkLineRow" class="inkRow" role="group" aria-label="線の種類">
+          <button id="inkSolidBtn" class="inkLineBtn" type="button" aria-pressed="true"><svg viewBox="0 0 30 8" width="30" height="8" aria-hidden="true"><line x1="2" y1="4" x2="28" y2="4" stroke-width="2.4" stroke-linecap="round"/></svg>実線</button>
+          <button id="inkDashBtn" class="inkLineBtn" type="button" aria-pressed="false"><svg viewBox="0 0 30 8" width="30" height="8" aria-hidden="true"><line x1="2" y1="4" x2="28" y2="4" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 5"/></svg>点線</button>
+        </div>
+        <div class="inkSep"></div>
+      </div>
+      <button id="particleDeleteBtn" type="button" style="display:flex;align-items:center;gap:7px;border:none;background:none;padding:8px 16px;border-radius:7px;cursor:pointer;font-size:13px;color:#1a2040;white-space:nowrap">
+        🗑️ 削除
+      </button>
+    </div>
 
     <!-- 上バー -->
     <div class="topbar">
@@ -382,17 +408,20 @@
 
       <div class="group">
         <p class="h" style="margin-top:0">描画</p>
+        <!-- ペン・消しゴム・矢印は、式の導き方（units/sine-wave-derive.html）の図形の欄・慣性力の描画の欄と同じ並びと作り（板の塊 584。作りは図形描画モジュール） -->
         <div class="row">
-          <button class="btn" id="toolPen">ペン</button>
-          <button class="btn" id="toolEraser">消しゴム</button>
-          <button class="btn" id="toolArrow">矢印</button>
+          <button class="btn" id="toolPen" type="button">ペン</button>
+          <button class="btn" id="toolEraser" type="button">消しゴム</button>
+        </div>
+        <!-- ペンの線の「ひとつ前へ・ひとつ後へ」（作りは図形描画モジュールの _inkHist） -->
+        <div class="row">
+          <button class="btn hist" id="inkUndo" type="button" title="ペンの線を、ひとつ前に戻す（Ctrl+Z）" disabled>↶</button>
+          <button class="btn hist" id="inkRedo" type="button" title="ペンの線を、やり直す（Ctrl+Y）" disabled>↷</button>
+          <button class="btn" id="inkClear" type="button">ペンを全消し</button>
         </div>
         <div class="row">
-          <button class="btn" id="inkClear">ペンを全消し</button>
-          <button class="btn" id="shapeClear">図形を全消し</button>
-        </div>
-        <div class="row">
-          <button class="btn" id="shapeDeleteSelected" style="display:none">選択図形を消す</button>
+          <button class="btn" id="toolArrow" type="button">矢印</button>
+          <button class="btn" id="shapeClear" type="button">矢印を全消し</button>
         </div>
       </div>
     </aside>
@@ -807,704 +836,590 @@
       rotatingGroup.add(personDiskGroup);   // 回転グループに追加 → 円盤と一緒に回る
     }
 
-    // ===== 描画ツール =====
-    // デフォルトボードはカメラ前面に追従（fov=50°、距離8 → 縦≈7.5）
-    const DEFAULT_BOARD_Z  = -8;
-    const INK_BOARD_WIDTH  = 20;
-    const INK_BOARD_HEIGHT = 12;
+    // ===== 描く道具（ペン・消しゴム・矢印）=====
+    // 紙を貼るカメラ（このページのカメラは 1 台。どの視点のボタンでも、同じカメラを動かす）。紙はカメラの子で、カメラはシーンに入れてある（CLAUDE.md §5 の 1）
+    // 視点ごとに 3D の空間の中へ置く板（盤上・真上・観測者（外）用）は持たない。どの視点でも、画面に貼った同じ紙に描く
+    // （本人 2026-12-30「…それらすべてを廃止して、全て画面にそのまま描く形にしてください。」）
+    const drawCam = () => camera;
 
-    let inkMode    = 'none'; // 'none' | 'pen' | 'eraser'
-    let inkDrawing = false;
-    let inkBoardMesh    = null;
-    let inkBoardCanvas  = null;
-    let inkBoardCtx     = null;
-    let inkBoardTexture = null;
-    let activeInkCtx    = null;
-    let activeIBMesh    = null;
-    let activeIBTexture = null;
-    let inkDirty   = false; // tick()で needsUpdate を1回だけセットするフラグ
-    let shapeDirty = false;
-    const PEN_COLOR    = 'rgba(255, 40, 40, 1.0)';
-    const PEN_WIDTH    = 2;
-    const ERASER_WIDTH = 20;
-    let lastInkX = 0, lastInkY = 0;
+    // ===== 図形描画モジュール（ペン・消しゴム・矢印）=====
+    // 「正弦波の式」の式の導き方（units/sine-wave-derive.html）の図形描画モジュールの、ペンと矢印の所と同じ作り（2026-12-30・板の塊 584）。
+    // 本人「…ペンの見た目や機能、矢印の機能を「正弦波の式」と同じものにすることはできますか？また、ペンや矢印を書き込めるところをシミュレーションの3D空間内のある平面ではなく、
+    // 画面にそのまま書き込む感じにすることはできますか？」→「その形で入れ替えてください。ついでに遠心力の方も同じ感じにしてください。…全て画面にそのまま描く形にしてください。」
+    // ・紙（透明な板）はカメラ（drawCam()）の子で、いつも画面を覆う。視点を動かしても・カメラを切りかえても、描いた物は画面の同じ所に残り、物の後ろに隠れない
+    //   （前は、3D の空間の中に立てた面に貼った紙に描いていた）
+    // ・ペンの線は、1 筆（押してから離すまで）ずつ点の列で覚え、紙には覚えた線から描き直す。ペン・消しゴム・矢印を選んでいないとき、線を左ボタンでつまむと、形のまま動かせる
+    // ・消しゴムは、こすった所だけを消し、残った所はそれぞれ別の線になる
+    // ・線の上の右クリックの札で、その 1 筆を消す・色（INK_COLORS）と実線／点線を変える。矢印の上の右クリックの札でも、その矢印を消す・色と実線／点線を変える
+    //   （矢印は、黒い輪郭を付けずに一色で描く：本人 2026-12-30・板の塊 585。式の導き方の矢印は、黒い輪郭つきの赤の実線だけ）
+    // ・「↶」「↷」（Ctrl+Z・Ctrl+Y）で、ペンの線を、ひとつ前へ・ひとつ後へ（矢印は入れない）
+    // ・入れていない物：式の導き方の「ポイント」「テキスト」と、なぞった線を図の線の写しにする補正（相手になる図の線が、このページには無い）
+    (function(){
+      const DB_Z = -8, DB_W = 20, DB_H = 12;
+      // ペンの線の色（線の上の右クリックの札の色の丸も、この表から作る）。新しく描く線は、いつも表のはじめの赤の実線
+      const INK_COLORS = [
+        { key: 'red', name: '赤', css: 'rgba(255,40,40,1.0)' },
+        { key: 'blue', name: '青', css: '#1f55e0' },
+        { key: 'green', name: '緑', css: '#138a36' },
+        { key: 'purple', name: '紫', css: '#8b2fc9' },
+        { key: 'black', name: '黒', css: '#1a1a1a' },
+      ];
+      const PEN_COLOR = INK_COLORS[0].css, PEN_W = 2, ERASER_W = 20;   // 描いている途中の線と矢印の色・線の太さ・消しゴムの太さ（紙の画素）
+      const _dr = new THREE.Raycaster(), _dm = new THREE.Vector2();
+      const dom = renderer.domElement;
+      const byId = id => document.getElementById(id);
+      const _handled = new WeakSet();   // このモジュールが、描く・選ぶ・つまむに使った押し（ページの受け手が window._drawHandled で見る）
 
-    // ===== 盤上ボード（縦型、rotatingGroup 内）=====
-    const DISK_DRAW_CENTER = new THREE.Vector3(2.5, DISK_H + 1.0, 0.5);
-    const DISK_DRAW_W = 8, DISK_DRAW_H = 3;
+      let inkMode = 'none', _inkDrawing = false;
+      let _inkBoardMesh = null, _inkBoardCanvas = null, _inkBoardCtx = null;
+      window._inkBoardTex = null;
+      let _activeCtx = null, _activeMesh = null;
+      let _lastX = 0, _lastY = 0;
+      window._inkDirty = false;
 
-    let diskInkBoardMesh = null, diskInkBoardCanvas = null;
-    let diskInkBoardCtx  = null, diskInkBoardTexture = null;
-    let diskShapeBoardMesh = null, diskShapeBoardCanvas = null;
-    let diskShapeBoardCtx  = null, diskShapeBoardTexture = null;
-    const diskShapes = [];
-    let diskSelectedShapeIdx = -1;
-
-    // ===== 真上カメラ用ボード（水平、球の上）=====
-    // 球のトップ = DISK_H + 2*BALL_R ≈ 0.78 → 余裕を持って y=1.0
-    const TOP_INK_BOARD_CENTER = new THREE.Vector3(0, 1.0, 0.05);
-    // ペンの板も矢印の板と同じ 40×30（2026-10-02 本人「ボードの大きさを矢印にそろえてください」）。前はペンだけ 20×12 で、
-    // 引いたり円盤が回ったりすると、画面の端でペンの線が描けなかった（本人の画面の大きさで、はじめの高さで画面の 84 %・いちばん引くと 17 %）。
-    // 紙（2048×1536）と板の縦横の比もそろうので、線の太さが引く向きで変わらない
-    const TOP_BOARD_W = 40, TOP_BOARD_H = 30;
-
-    let topInkBoardMesh = null, topInkBoardCanvas = null;
-    let topInkBoardCtx  = null, topInkBoardTexture = null;
-    let topShapeBoardMesh = null, topShapeBoardCanvas = null;
-    let topShapeBoardCtx  = null, topShapeBoardTexture = null;
-    const topShapes = [];
-    let topSelectedShapeIdx = -1;
-
-    // ===== 観測者（外）カメラ用ボード（カメラ前面に固定）=====
-    let extInkBoardMesh = null, extInkBoardCanvas = null;
-    let extInkBoardCtx  = null, extInkBoardTexture = null;
-    let extShapeBoardMesh = null, extShapeBoardCanvas = null;
-    let extShapeBoardCtx  = null, extShapeBoardTexture = null;
-    const extShapes = [];
-    let extSelectedShapeIdx = -1;
-
-    // アクティブなボードを返すヘルパー（4 系統）
-    function _ib() {
-      if (diskCamActive) return { mesh: diskInkBoardMesh, canvas: diskInkBoardCanvas,
-                                  ctx: diskInkBoardCtx,  texture: diskInkBoardTexture };
-      if (topCamActive)  return { mesh: topInkBoardMesh,  canvas: topInkBoardCanvas,
-                                  ctx: topInkBoardCtx,   texture: topInkBoardTexture };
-      if (extCamActive)  return { mesh: extInkBoardMesh,  canvas: extInkBoardCanvas,
-                                  ctx: extInkBoardCtx,   texture: extInkBoardTexture };
-      return { mesh: inkBoardMesh, canvas: inkBoardCanvas,
-               ctx: inkBoardCtx,   texture: inkBoardTexture };
-    }
-    function _sb() {
-      if (diskCamActive) return { mesh: diskShapeBoardMesh, canvas: diskShapeBoardCanvas,
-                                  ctx: diskShapeBoardCtx,  texture: diskShapeBoardTexture };
-      if (topCamActive)  return { mesh: topShapeBoardMesh,  canvas: topShapeBoardCanvas,
-                                  ctx: topShapeBoardCtx,   texture: topShapeBoardTexture };
-      if (extCamActive)  return { mesh: extShapeBoardMesh,  canvas: extShapeBoardCanvas,
-                                  ctx: extShapeBoardCtx,   texture: extShapeBoardTexture };
-      return { mesh: shapeBoardMesh, canvas: shapeBoardCanvas,
-               ctx: shapeBoardCtx,   texture: shapeBoardTexture };
-    }
-    function _shapes() {
-      if (diskCamActive) return diskShapes;
-      if (topCamActive)  return topShapes;
-      if (extCamActive)  return extShapes;
-      return shapes;
-    }
-    function _getSelIdx() {
-      if (diskCamActive) return diskSelectedShapeIdx;
-      if (topCamActive)  return topSelectedShapeIdx;
-      if (extCamActive)  return extSelectedShapeIdx;
-      return selectedShapeIdx;
-    }
-    function _setSelIdx(v) {
-      if (diskCamActive)      diskSelectedShapeIdx = v;
-      else if (topCamActive)  topSelectedShapeIdx  = v;
-      else if (extCamActive)  extSelectedShapeIdx  = v;
-      else                    selectedShapeIdx      = v;
-    }
-
-    const raycaster = new THREE.Raycaster();
-    const mouse     = new THREE.Vector2();
-
-    function ensureInkBoard() {
-      if (diskCamActive) { ensureDiskInkBoard(); return; }
-      if (topCamActive)  { ensureTopInkBoard();  return; }
-      if (extCamActive)  { ensureExtInkBoard();  return; }
-      if (inkBoardMesh) return;
-      inkBoardCanvas = document.createElement('canvas');
-      inkBoardCanvas.width  = 1024;
-      inkBoardCanvas.height = 614;
-      inkBoardCtx = inkBoardCanvas.getContext('2d');
-      inkBoardCtx.lineCap  = 'round';
-      inkBoardCtx.lineJoin = 'round';
-      inkBoardTexture = new THREE.CanvasTexture(inkBoardCanvas);
-      inkBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      inkBoardTexture.generateMipmaps = false;
-      inkBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: inkBoardTexture, transparent: true, opacity: 1,
-        side: THREE.FrontSide, depthWrite: false, depthTest: false,
-      });
-      const geo = new THREE.PlaneGeometry(INK_BOARD_WIDTH, INK_BOARD_HEIGHT);
-      inkBoardMesh = new THREE.Mesh(geo, mat);
-      inkBoardMesh.position.set(0, 0, DEFAULT_BOARD_Z);
-      inkBoardMesh.renderOrder = 1;
-      camera.add(inkBoardMesh);
-    }
-
-    function ensureDiskInkBoard() {
-      if (diskInkBoardMesh) return;
-      diskInkBoardCanvas = document.createElement('canvas');
-      diskInkBoardCanvas.width  = 1024;
-      diskInkBoardCanvas.height = 384;
-      diskInkBoardCtx = diskInkBoardCanvas.getContext('2d');
-      diskInkBoardCtx.lineCap  = 'round';
-      diskInkBoardCtx.lineJoin = 'round';
-      diskInkBoardTexture = new THREE.CanvasTexture(diskInkBoardCanvas);
-      diskInkBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      diskInkBoardTexture.generateMipmaps = false;
-      diskInkBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: diskInkBoardTexture, transparent: true, opacity: 1,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -1;
-      mat.polygonOffsetUnits  = -1;
-      const geo = new THREE.PlaneGeometry(DISK_DRAW_W, DISK_DRAW_H);
-      diskInkBoardMesh = new THREE.Mesh(geo, mat);
-      diskInkBoardMesh.position.copy(DISK_DRAW_CENTER);
-      // 回転なし（XY 面、+Z 向き＝観測者の方向）
-      rotatingGroup.add(diskInkBoardMesh);
-    }
-
-    function ensureDiskShapeBoard() {
-      if (diskShapeBoardMesh) return;
-      diskShapeBoardCanvas = document.createElement('canvas');
-      diskShapeBoardCanvas.width  = 1024;
-      diskShapeBoardCanvas.height = 384;
-      diskShapeBoardCtx = diskShapeBoardCanvas.getContext('2d');
-      diskShapeBoardCtx.lineCap  = 'round';
-      diskShapeBoardCtx.lineJoin = 'round';
-      diskShapeBoardTexture = new THREE.CanvasTexture(diskShapeBoardCanvas);
-      diskShapeBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      diskShapeBoardTexture.generateMipmaps = false;
-      diskShapeBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: diskShapeBoardTexture, transparent: true, opacity: 1,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -2;
-      mat.polygonOffsetUnits  = -2;
-      const geo = new THREE.PlaneGeometry(DISK_DRAW_W, DISK_DRAW_H);
-      diskShapeBoardMesh = new THREE.Mesh(geo, mat);
-      diskShapeBoardMesh.position.set(DISK_DRAW_CENTER.x, DISK_DRAW_CENTER.y, DISK_DRAW_CENTER.z - 0.02);
-      rotatingGroup.add(diskShapeBoardMesh);
-    }
-
-    function ensureTopInkBoard() {
-      if (topInkBoardMesh) return;
-      topInkBoardCanvas = document.createElement('canvas');
-      topInkBoardCanvas.width  = 2048;
-      topInkBoardCanvas.height = 1536;
-      topInkBoardCtx = topInkBoardCanvas.getContext('2d');
-      topInkBoardCtx.lineCap  = 'round';
-      topInkBoardCtx.lineJoin = 'round';
-      topInkBoardTexture = new THREE.CanvasTexture(topInkBoardCanvas);
-      topInkBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      topInkBoardTexture.generateMipmaps = false;
-      topInkBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: topInkBoardTexture, transparent: true, opacity: 1,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -1;
-      mat.polygonOffsetUnits  = -1;
-      const geo = new THREE.PlaneGeometry(TOP_BOARD_W, TOP_BOARD_H);
-      topInkBoardMesh = new THREE.Mesh(geo, mat);
-      topInkBoardMesh.position.copy(TOP_INK_BOARD_CENTER);
-      topInkBoardMesh.rotation.x = -Math.PI / 2; // 水平
-      rotatingGroup.add(topInkBoardMesh);
-    }
-
-    function ensureTopShapeBoard() {
-      if (topShapeBoardMesh) return;
-      topShapeBoardCanvas = document.createElement('canvas');
-      topShapeBoardCanvas.width  = 2048;
-      topShapeBoardCanvas.height = 1536;
-      topShapeBoardCtx = topShapeBoardCanvas.getContext('2d');
-      topShapeBoardCtx.lineCap  = 'round';
-      topShapeBoardCtx.lineJoin = 'round';
-      topShapeBoardTexture = new THREE.CanvasTexture(topShapeBoardCanvas);
-      topShapeBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      topShapeBoardTexture.generateMipmaps = false;
-      topShapeBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: topShapeBoardTexture, transparent: true, opacity: 1,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -2;
-      mat.polygonOffsetUnits  = -2;
-      const geo = new THREE.PlaneGeometry(TOP_BOARD_W, TOP_BOARD_H);
-      topShapeBoardMesh = new THREE.Mesh(geo, mat);
-      topShapeBoardMesh.position.set(TOP_INK_BOARD_CENTER.x, TOP_INK_BOARD_CENTER.y - 0.02, TOP_INK_BOARD_CENTER.z);
-      topShapeBoardMesh.rotation.x = -Math.PI / 2; // 水平
-      rotatingGroup.add(topShapeBoardMesh);
-    }
-
-    // ===== 観測者（外）カメラ用ボード（観測者の顔の前、ワールド空間）=====
-    // 観測者: (7,0,7) からスケール4倍・原点向き → 目線高さ ≈ 3.82
-    // カメラから約4unit前方 (4.5, 1.9, 4.5) に垂直ボードを設置
-    const EXT_DRAW_CENTER = new THREE.Vector3(4.5, 1.9, 4.5);
-    const EXT_DRAW_W = 8, EXT_DRAW_H = 5;
-
-    function ensureExtInkBoard() {
-      if (extInkBoardMesh) return;
-      extInkBoardCanvas = document.createElement('canvas');
-      extInkBoardCanvas.width  = 1024;
-      extInkBoardCanvas.height = 640;
-      extInkBoardCtx = extInkBoardCanvas.getContext('2d');
-      extInkBoardCtx.lineCap  = 'round';
-      extInkBoardCtx.lineJoin = 'round';
-      extInkBoardTexture = new THREE.CanvasTexture(extInkBoardCanvas);
-      extInkBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      extInkBoardTexture.generateMipmaps = false;
-      extInkBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: extInkBoardTexture, transparent: true, opacity: 1,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -1;
-      mat.polygonOffsetUnits  = -1;
-      const geo = new THREE.PlaneGeometry(EXT_DRAW_W, EXT_DRAW_H);
-      extInkBoardMesh = new THREE.Mesh(geo, mat);
-      extInkBoardMesh.position.copy(EXT_DRAW_CENTER);
-      extInkBoardMesh.rotation.y = Math.PI / 4; // 観測者方向を向く
-      scene.add(extInkBoardMesh);
-    }
-
-    function ensureExtShapeBoard() {
-      if (extShapeBoardMesh) return;
-      extShapeBoardCanvas = document.createElement('canvas');
-      extShapeBoardCanvas.width  = 1024;
-      extShapeBoardCanvas.height = 640;
-      extShapeBoardCtx = extShapeBoardCanvas.getContext('2d');
-      extShapeBoardCtx.lineCap  = 'round';
-      extShapeBoardCtx.lineJoin = 'round';
-      extShapeBoardTexture = new THREE.CanvasTexture(extShapeBoardCanvas);
-      extShapeBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      extShapeBoardTexture.generateMipmaps = false;
-      extShapeBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: extShapeBoardTexture, transparent: true, opacity: 1,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = -2;
-      mat.polygonOffsetUnits  = -2;
-      const geo = new THREE.PlaneGeometry(EXT_DRAW_W, EXT_DRAW_H);
-      extShapeBoardMesh = new THREE.Mesh(geo, mat);
-      extShapeBoardMesh.position.set(
-        EXT_DRAW_CENTER.x, EXT_DRAW_CENTER.y, EXT_DRAW_CENTER.z
-      );
-      extShapeBoardMesh.rotation.y = Math.PI / 4;
-      scene.add(extShapeBoardMesh);
-    }
-
-    function setInkMode(next) {
-      inkMode = (inkMode === next) ? 'none' : next;
-      if (inkMode !== 'none') {
-        ensureInkBoard();
-        shapeMode = 'none';
-        document.getElementById('toolArrow').classList.remove('active');
-        _setSelIdx(-1);
-        if (_sb().mesh) redrawShapes();
-        if (shapeDrawing) endShapeDraw();
+      // 線の点は紙の画素の長さで、INK_STEP より離れないよう間を埋めて覚える（消しゴムで、こすった所の点だけを消して線を分けるため）
+      const INK_STEP = 2, INK_GRAB = 8;   // 点のあいだの長さの上限・線をつまめる線からの長さ（紙の画素。矢印をつまめる長さは 12）
+      const strokes = [];      // 1 筆ずつ { pts: [x0, y0, x1, y1, …]（紙の画素）, color: INK_COLORS の key, dash: 点線か }。描いた順（あとの線が上）
+      let _curStroke = null;   // いま描いている 1 筆
+      let _inkKind = 'pen';    // 押しているあいだの道具（pen・eraser。押したときに決める）
+      let _inkGrab = null;     // つまんで動かしている線 { s, x0, y0, pts0 }（押した所と、動かす前の点）
+      // 点線の刻みは紙の画素で決める（紙は画面に貼ってあり、ズームしても線の大きさは変わらないため）。
+      // 丸い線の端が刻みの両はしに線の太さの半分ずつ出るので、見える刻みが INK_DASH_SEEN になるよう太さのぶんを引いて足す
+      const INK_DASH_SEEN = [12, 7];
+      const INK_DASH = [INK_DASH_SEEN[0] - PEN_W, INK_DASH_SEEN[1] + PEN_W];
+      function inkCss(s) { return (INK_COLORS.find(c => c.key === s.color) || INK_COLORS[0]).css; }
+      function strokePath(ctx, p) {
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+        if (p.length === 2) ctx.lineTo(p[0] + 0.01, p[1] + 0.01);   // 押しただけの 1 点は、丸い点（描くときと同じ）
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+        ctx.stroke();
       }
-      document.getElementById('toolPen').classList.toggle('active', inkMode === 'pen');
-      document.getElementById('toolEraser').classList.toggle('active', inkMode === 'eraser');
-      if (inkDrawing) endGraphInk();
-    }
-
-    function clearInkAll() {
-      const b = _ib();
-      if (b.ctx && b.canvas) {
-        b.ctx.clearRect(0, 0, b.canvas.width, b.canvas.height);
-        if (b.texture) b.texture.needsUpdate = true;
+      function redrawInk() {
+        if (!_inkBoardCtx) return;
+        const c = _inkBoardCtx;
+        c.clearRect(0, 0, _inkBoardCanvas.width, _inkBoardCanvas.height);
+        c.globalCompositeOperation = 'source-over'; c.lineWidth = PEN_W;
+        for (const s of strokes) { c.strokeStyle = inkCss(s); c.setLineDash(s.dash ? INK_DASH : []); strokePath(c, s.pts); }
+        c.setLineDash([]);   // 描いている途中の線（いつも実線）を、点線の刻みのまま描かないように戻す
+        window._inkDirty = true;
       }
-    }
-
-    function uvToCanvasXY(uv, cvs) {
-      return { x: uv.x * cvs.width, y: (1 - uv.y) * cvs.height };
-    }
-
-    function getPointerNDC(ev) {
-      const rect = canvas.getBoundingClientRect();
-      mouse.set(
-        ((ev.clientX - rect.left) / rect.width)  *  2 - 1,
-        -((ev.clientY - rect.top)  / rect.height) *  2 + 1
-      );
-    }
-
-    function tryStartGraphInk(ev) {
-      if (inkMode === 'none') return false;
-      ensureInkBoard();
-      const b = _ib();
-      if (!b.mesh) return false;
-      // 板はこの押しで作られたばかりのことがある（ペンを選んだあとでカメラを切りかえた最初の 1 回）。作ったばかりの板は、
-      // 一度描くまで位置の行列が単位行列のままで、光線が別の所に当たる。ここで計算しておく（2026-10-02。しないと、真上カメラの
-      // 1 本目が描けなかった。板を 40×30 に広げたあとは、描き始めが板の向こうの端に当たり、そこから押した所まで線が引かれた）
-      b.mesh.updateWorldMatrix(true, false);
-      getPointerNDC(ev);
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObject(b.mesh, false);
-      if (!hits.length || !hits[0].uv) return false;
-      activeInkCtx = b.ctx;
-      activeIBMesh    = b.mesh;
-      activeIBTexture = b.texture;
-      const xy = uvToCanvasXY(hits[0].uv, b.canvas);
-      lastInkX = xy.x; lastInkY = xy.y;
-      inkDrawing = true;
-      if (inkMode === 'pen') {
-        activeInkCtx.globalCompositeOperation = 'source-over';
-        activeInkCtx.strokeStyle = PEN_COLOR;
-        activeInkCtx.lineWidth   = PEN_WIDTH;
-      } else {
-        activeInkCtx.globalCompositeOperation = 'destination-out';
-        activeInkCtx.strokeStyle = 'rgba(0,0,0,1)';
-        activeInkCtx.lineWidth   = ERASER_WIDTH;
-      }
-      activeInkCtx.beginPath();
-      activeInkCtx.moveTo(lastInkX, lastInkY);
-      activeInkCtx.lineTo(lastInkX + 0.01, lastInkY + 0.01);
-      activeInkCtx.stroke();
-      controls.enabled = false;
-      try { renderer.domElement.setPointerCapture(ev.pointerId); } catch(e) {}
-      inkDirty = true;
-      ev.preventDefault(); ev.stopPropagation();
-      return true;
-    }
-
-    function updateGraphInk(ev) {
-      if (!inkDrawing) return;
-      if (!activeIBMesh) return;
-      getPointerNDC(ev);
-      raycaster.setFromCamera(mouse, camera);
-      const b = _ib();
-      const hits = raycaster.intersectObject(activeIBMesh, false);
-      if (!hits.length || !hits[0].uv) return;
-      const xy = uvToCanvasXY(hits[0].uv, b.canvas);
-      activeInkCtx.beginPath();
-      activeInkCtx.moveTo(lastInkX, lastInkY);
-      activeInkCtx.lineTo(xy.x, xy.y);
-      activeInkCtx.stroke();
-      lastInkX = xy.x; lastInkY = xy.y;
-      inkDirty = true;
-      ev.preventDefault();
-    }
-
-    function endGraphInk(ev) {
-      if (!inkDrawing) return;
-      inkDrawing = false;
-      controls.enabled = true;
-      try { renderer.domElement.releasePointerCapture(ev?.pointerId); } catch(e) {}
-    }
-
-    document.getElementById('toolPen').addEventListener('click', () => setInkMode('pen'));
-    document.getElementById('toolEraser').addEventListener('click', () => setInkMode('eraser'));
-    document.getElementById('inkClear').addEventListener('click', clearInkAll);
-
-    // ===== 図形ツール（矢印）=====
-    const SHAPE_BOARD_CENTER = new THREE.Vector3(0, 0, 0.03);
-    const SHAPE_BOARD_WIDTH  = 40;
-    const SHAPE_BOARD_HEIGHT = 30;
-
-    let shapeMode        = 'none';
-    let shapeDrawing     = false;
-    let shapeStartX      = 0, shapeStartY  = 0;
-    let shapeCurrentX    = 0, shapeCurrentY = 0;
-    let shapeBoardCanvas  = null;
-    let shapeBoardCtx     = null;
-    let shapeBoardTexture = null;
-    let shapeBoardMesh    = null;
-    const shapes = [];
-    let selectedShapeIdx    = -1;
-    let selectDragging      = false;
-    let selectDragHandle    = null;
-    let selectDragOrigin    = null;
-    let selectDragShapeSnap = null;
-
-    function ensureShapeBoard() {
-      if (diskCamActive) { ensureDiskShapeBoard(); return; }
-      if (topCamActive)  { ensureTopShapeBoard();  return; }
-      if (extCamActive)  { ensureExtShapeBoard();  return; }
-      if (shapeBoardMesh) return;
-      shapeBoardCanvas = document.createElement('canvas');
-      shapeBoardCanvas.width  = 1024;
-      shapeBoardCanvas.height = 614;
-      shapeBoardCtx = shapeBoardCanvas.getContext('2d');
-      shapeBoardCtx.lineCap  = 'round';
-      shapeBoardCtx.lineJoin = 'round';
-      shapeBoardTexture = new THREE.CanvasTexture(shapeBoardCanvas);
-      shapeBoardTexture.colorSpace = THREE.SRGBColorSpace;
-      shapeBoardTexture.generateMipmaps = false;
-      shapeBoardTexture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({
-        map: shapeBoardTexture, transparent: true, opacity: 1,
-        side: THREE.FrontSide, depthWrite: false, depthTest: false,
-      });
-      const geo = new THREE.PlaneGeometry(INK_BOARD_WIDTH, INK_BOARD_HEIGHT);
-      shapeBoardMesh = new THREE.Mesh(geo, mat);
-      shapeBoardMesh.position.set(0, 0, DEFAULT_BOARD_Z - 0.01);
-      shapeBoardMesh.renderOrder = 2;
-      camera.add(shapeBoardMesh);
-    }
-
-    function drawHandle(ctx, x, y, isMid = false) {
-      ctx.save();
-      ctx.fillStyle   = isMid ? '#88ccff' : '#ffffff';
-      ctx.strokeStyle = '#4499ff';
-      ctx.lineWidth   = 2;
-      ctx.beginPath();
-      ctx.arc(x, y, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawArrowOnCanvas(ctx, x1, y1, x2, y2) {
-      const dx = x2 - x1, dy = y2 - y1;
-      const len = Math.hypot(dx, dy);
-      if (len < 2) return;
-      const angle = Math.atan2(dy, dx);
-      const hw = Math.max(8, Math.min(24, len * 0.10));
-      const ha = Math.PI / 8;
-      function pass(width, color) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x2, y2);
-        ctx.lineTo(x2 - hw * Math.cos(angle - ha), y2 - hw * Math.sin(angle - ha)); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x2, y2);
-        ctx.lineTo(x2 - hw * Math.cos(angle + ha), y2 - hw * Math.sin(angle + ha)); ctx.stroke();
-      }
-      pass(PEN_WIDTH + 2, 'rgba(0,0,0,0.88)');
-      pass(PEN_WIDTH,     PEN_COLOR);
-    }
-
-    function drawShapeOnCanvas(ctx, shape, selected) {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = PEN_COLOR;
-      ctx.lineWidth   = PEN_WIDTH;
-      if (shape.type === 'arrow') {
-        drawArrowOnCanvas(ctx, shape.x1, shape.y1, shape.x2, shape.y2);
-        if (selected) {
-          drawHandle(ctx, shape.x1, shape.y1);
-          drawHandle(ctx, shape.x2, shape.y2);
-          drawHandle(ctx, (shape.x1 + shape.x2) / 2, (shape.y1 + shape.y2) / 2, true);
+      function addInkPt(x, y) { fillInkPt(_curStroke.pts, x, y); }   // いまの 1 筆に点を足す
+      function fillInkPt(p, x, y) {   // 点の列 p に点を足す。前の点から INK_STEP より離れていれば、間を埋める
+        const n = p.length;
+        if (n) {
+          const lx = p[n - 2], ly = p[n - 1], d = Math.hypot(x - lx, y - ly);
+          if (d < 1e-6) return;
+          const k = Math.ceil(d / INK_STEP);
+          for (let i = 1; i < k; i++) p.push(lx + (x - lx) * i / k, ly + (y - ly) * i / k);
         }
+        p.push(x, y);
       }
-    }
-
-    function updateShapeSelectionUI() {
-      const delBtn = document.getElementById('shapeDeleteSelected');
-      if (delBtn) delBtn.style.display = _getSelIdx() >= 0 ? '' : 'none';
-    }
-
-    function redrawShapes() {
-      const b = _sb();
-      if (!b.ctx) return;
-      b.ctx.clearRect(0, 0, b.canvas.width, b.canvas.height);
-      _shapes().forEach((s, i) => drawShapeOnCanvas(b.ctx, s, i === _getSelIdx()));
-      shapeDirty = true;
-      updateShapeSelectionUI();
-    }
-
-    function distToSegment(px, py, x1, y1, x2, y2) {
-      const dx = x2 - x1, dy = y2 - y1;
-      const len2 = dx * dx + dy * dy;
-      if (len2 === 0) return Math.hypot(px - x1, py - y1);
-      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
-      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-    }
-
-    function hitTestShape(shape, cx, cy, thr = 12) {
-      if (shape.type === 'arrow')
-        return distToSegment(cx, cy, shape.x1, shape.y1, shape.x2, shape.y2) < thr;
-      return false;
-    }
-
-    function hitTestHandles(shape, cx, cy, thr = 5) {
-      if (shape.type === 'arrow') {
-        if (Math.hypot(cx - shape.x1, cy - shape.y1) < thr) return 'arrow-start';
-        if (Math.hypot(cx - shape.x2, cy - shape.y2) < thr) return 'arrow-end';
-        const mx = (shape.x1 + shape.x2) / 2, my = (shape.y1 + shape.y2) / 2;
-        if (Math.hypot(cx - mx, cy - my) < thr) return 'arrow-mid';
-      }
-      return null;
-    }
-
-    function setShapeMode(next) {
-      shapeMode = (shapeMode === next) ? 'none' : next;
-      if (shapeMode !== 'none') {
-        ensureShapeBoard();
-        _setSelIdx(-1);
-        redrawShapes();
-        inkMode = 'none';
-        document.getElementById('toolPen').classList.remove('active');
-        document.getElementById('toolEraser').classList.remove('active');
-        if (inkDrawing) endGraphInk();
-      }
-      document.getElementById('toolArrow').classList.toggle('active', shapeMode === 'arrow');
-      updateShapeSelectionUI();
-    }
-
-    function tryStartShapeDraw(ev) {
-      if (shapeMode === 'none') return false;
-      ensureShapeBoard();
-      const b = _sb();
-      if (!b.mesh) return false;
-      b.mesh.updateWorldMatrix(true, false);   // 作ったばかりの板の位置の行列（上の tryStartGraphInk と同じ。矢印の描き始めが板の向こうの端に当たっていた）
-      getPointerNDC(ev);
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObject(b.mesh, false);
-      if (!hits.length || !hits[0].uv) return false;
-      const xy = uvToCanvasXY(hits[0].uv, b.canvas);
-      shapeStartX = xy.x; shapeStartY = xy.y;
-      shapeCurrentX = xy.x; shapeCurrentY = xy.y;
-      shapeDrawing = true;
-      controls.enabled = false;
-      try { renderer.domElement.setPointerCapture(ev.pointerId); } catch(e) {}
-      ev.preventDefault(); ev.stopPropagation();
-      return true;
-    }
-
-    function updateShapeDraw(ev) {
-      if (!shapeDrawing) return;
-      const b = _sb();
-      if (!b.mesh) return;
-      getPointerNDC(ev);
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObject(b.mesh, false);
-      if (!hits.length || !hits[0].uv) return;
-      const xy = uvToCanvasXY(hits[0].uv, b.canvas);
-      shapeCurrentX = xy.x; shapeCurrentY = xy.y;
-      b.ctx.clearRect(0, 0, b.canvas.width, b.canvas.height);
-      _shapes().forEach((s, i) => drawShapeOnCanvas(b.ctx, s, i === _getSelIdx()));
-      b.ctx.globalCompositeOperation = 'source-over';
-      b.ctx.strokeStyle = PEN_COLOR;
-      b.ctx.lineWidth   = PEN_WIDTH;
-      drawArrowOnCanvas(b.ctx, shapeStartX, shapeStartY, shapeCurrentX, shapeCurrentY);
-      shapeDirty = true;
-      ev.preventDefault();
-    }
-
-    function endShapeDraw(ev) {
-      if (!shapeDrawing) return;
-      shapeDrawing = false;
-      controls.enabled = true;
-      try { renderer.domElement.releasePointerCapture(ev?.pointerId); } catch(e) {}
-      if (Math.hypot(shapeCurrentX - shapeStartX, shapeCurrentY - shapeStartY) >= 4)
-        _shapes().push({ type: 'arrow', x1: shapeStartX, y1: shapeStartY, x2: shapeCurrentX, y2: shapeCurrentY });
-      redrawShapes();
-      shapeMode = 'none';
-      document.getElementById('toolArrow').classList.remove('active');
-    }
-
-    function tryStartSelectDrag(ev) {
-      if (shapeMode !== 'none' || inkMode !== 'none') return false;
-      const b = _sb();
-      if (!b.mesh) return false;
-      getPointerNDC(ev);
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObject(b.mesh, false);
-      if (!hits.length || !hits[0].uv) return false;
-      const { x: cx, y: cy } = uvToCanvasXY(hits[0].uv, b.canvas);
-      const si = _getSelIdx();
-      const sh = _shapes();
-      if (si >= 0) {
-        const handle = hitTestHandles(sh[si], cx, cy);
-        if (handle) {
-          selectDragHandle    = handle;
-          selectDragOrigin    = { x: cx, y: cy };
-          selectDragShapeSnap = { ...sh[si] };
-          selectDragging      = true;
-          controls.enabled    = false;
-          try { renderer.domElement.setPointerCapture(ev.pointerId); } catch(e) {}
-          ev.preventDefault(); ev.stopPropagation();
-          return true;
+      function distSeg(px,py,x1,y1,x2,y2){ const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy; if(!l2) return Math.hypot(px-x1,py-y1); const t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/l2)); return Math.hypot(px-(x1+t*dx),py-(y1+t*dy)); }
+      // 消しゴム：こすった道（前の所から今の所までの線分）から ERASER_W/2 ＋ PEN_W/2 の内にある点を消し、残った点の続きをそれぞれ 1 本の線にする。
+      // 1 点だけ残った切れ端は落とす。分けた線は、元の線の描いた順の所に置き（重なりの上下を変えない）、元の線の色と点線を引き継ぐ
+      function eraseAlong(x1, y1, x2, y2) {
+        const R = ERASER_W / 2 + PEN_W / 2;
+        let changed = false;
+        for (let k = strokes.length - 1; k >= 0; k--) {
+          const p = strokes[k].pts, runs = [];
+          let cur = null, hit = false;
+          for (let i = 0; i < p.length; i += 2) {
+            if (distSeg(p[i], p[i + 1], x1, y1, x2, y2) <= R) { hit = true; cur = null; continue; }
+            if (!cur) { cur = []; runs.push(cur); }
+            cur.push(p[i], p[i + 1]);
+          }
+          if (!hit) continue;
+          changed = true;
+          const src = strokes[k];
+          strokes.splice(k, 1, ...runs.filter(r => r.length >= 4).map(r => ({ pts: r, color: src.color, dash: src.dash })));
         }
+        if (changed) redrawInk();
       }
-      for (let i = sh.length - 1; i >= 0; i--) {
-        if (hitTestShape(sh[i], cx, cy)) {
-          _setSelIdx(i);
-          selectDragging = false;
-          redrawShapes();
-          ev.preventDefault(); ev.stopPropagation();
-          return true;
+      function getNDC(ev) {
+        const r = dom.getBoundingClientRect();
+        _dm.set(((ev.clientX-r.left)/r.width)*2-1, -((ev.clientY-r.top)/r.height)*2+1);
+      }
+      function uv2xy(uv, cvs) { return { x: uv.x*cvs.width, y: (1-uv.y)*cvs.height }; }
+      // 画面の所を紙の画素の所に直す（紙がまだ無ければ null）
+      function inkXY(clientX, clientY) {
+        if (!_inkBoardMesh) return null;
+        getNDC({ clientX, clientY }); _dr.setFromCamera(_dm, drawCam());
+        const h = _dr.intersectObject(_inkBoardMesh, false);
+        return (h.length && h[0].uv) ? uv2xy(h[0].uv, _inkBoardCanvas) : null;
+      }
+      // 押した所に近い線の添字（INK_GRAB 以内でいちばん近い線。同じ近さなら、あとから描いた線。無ければ -1）
+      function inkAt(cx, cy) {
+        let best = -1, bd = INK_GRAB;
+        for (let k = strokes.length - 1; k >= 0; k--) {
+          const p = strokes[k].pts;
+          let d = Math.hypot(cx - p[0], cy - p[1]);
+          for (let i = 2; i < p.length; i += 2) d = Math.min(d, distSeg(cx, cy, p[i - 2], p[i - 1], p[i], p[i + 1]));
+          if (d < bd) { bd = d; best = k; }
         }
+        return best;
       }
-      if (si >= 0) { _setSelIdx(-1); redrawShapes(); }
-      return false;
-    }
+      // 右クリックの札・手の形・検査用：画面の所にある線の添字（無ければ -1）と、その線を消す口
+      window._hitInkAt = (clientX, clientY) => {
+        if (!strokes.length) return -1;
+        const xy = inkXY(clientX, clientY);
+        return xy ? inkAt(xy.x, xy.y) : -1;
+      };
+      window._deleteInkAt = (i) => {
+        if (i < 0 || i >= strokes.length) return;
+        strokes.splice(i, 1); redrawInk(); commitInk();
+      };
+      window._inkStrokes = () => strokes.map(s => s.pts.slice());   // 検査の口（読むだけ。線ごとの点の写しを返す）
+      // 右クリックの札が、線の色と点線を読む・変える口。i 番めの線が無ければ null・false。色の表に無い key は受けない。変えたら紙を描き直す
+      window._inkStyleAt = (i) => (i >= 0 && i < strokes.length) ? { color: strokes[i].color, dash: strokes[i].dash } : null;
+      window._setInkStyleAt = (i, st) => {
+        if (i < 0 || i >= strokes.length || !st) return false;
+        if (st.color !== undefined && !INK_COLORS.some(c => c.key === st.color)) return false;
+        const s = strokes[i];
+        if (st.color !== undefined) s.color = st.color;
+        if (st.dash !== undefined) s.dash = !!st.dash;
+        redrawInk(); commitInk(); return true;
+      };
+      window._inkStrokeStyles = () => strokes.map(s => ({ color: s.color, dash: s.dash }));   // 検査の口（読むだけ。線ごとの色と点線）
 
-    function updateSelectDrag(ev) {
-      if (!selectDragging || !selectDragHandle || _getSelIdx() < 0) return;
-      const b = _sb();
-      if (!b.mesh) return;
-      getPointerNDC(ev);
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObject(b.mesh, false);
-      if (!hits.length || !hits[0].uv) return;
-      const { x, y } = uvToCanvasXY(hits[0].uv, b.canvas);
-      const shape = _shapes()[_getSelIdx()];
-      if (shape.type === 'arrow') {
-        if (selectDragHandle === 'arrow-start') { shape.x1 = x; shape.y1 = y; }
-        else if (selectDragHandle === 'arrow-end') { shape.x2 = x; shape.y2 = y; }
-        else if (selectDragHandle === 'arrow-mid' && selectDragOrigin && selectDragShapeSnap) {
-          const dx = x - selectDragOrigin.x, dy = y - selectDragOrigin.y;
-          shape.x1 = selectDragShapeSnap.x1 + dx; shape.y1 = selectDragShapeSnap.y1 + dy;
-          shape.x2 = selectDragShapeSnap.x2 + dx; shape.y2 = selectDragShapeSnap.y2 + dy;
+      // ----- ペンの線の「ひとつ前へ・ひとつ後へ」（道具箱の「↶」「↷」と Ctrl+Z・Ctrl+Y）-----
+      // ・覚えるのはペンの線（strokes）だけ（矢印は入れない）。1 回の操作を 1 段にする：1 筆を描き終える・消しゴムのひとこすり・ペンを全消し・
+      //   右クリックの削除・色と点線を変える・線をつまんで動かして離す。線が変わらなかった操作（何も消さない消しゴムなど）は段にしない
+      // ・段は、線ごとの控え（点の写し・色・点線）の並び。変わっていない線の控えは前の段と同じ物を使い回す。段の数は INK_HIST_MAX まで（越えたら古い段から捨てる）
+      // ・戻ったあとに新しく描くと、先の段は捨てる。描いている・つまんでいる途中は、戻る・進むを受けない（押したままの指の線を、途中で入れかえないため）
+      const INK_HIST_MAX = 200;
+      const _inkHist = { stack: [[]], at: 0 };   // はじめの段は、線の無い紙
+      const _inkRec = new WeakMap();             // いまの線 → その線のいちばん新しい控え
+      function inkRecOf(s) {
+        const r = _inkRec.get(s);
+        if (r && r.color === s.color && r.dash === s.dash && r.pts.length === s.pts.length && r.pts.every((v, i) => v === s.pts[i])) return r;
+        const n = { pts: s.pts.slice(), color: s.color, dash: s.dash };
+        _inkRec.set(s, n); return n;
+      }
+      function updateInkHistBtns() {
+        const u = byId('inkUndo'), r = byId('inkRedo');
+        if (u) u.disabled = _inkHist.at <= 0;
+        if (r) r.disabled = _inkHist.at >= _inkHist.stack.length - 1;
+      }
+      // いまの線を、新しい段として控える（いまの段と同じなら何もしない。控えたら true）
+      function commitInk() {
+        const snap = strokes.map(inkRecOf), cur = _inkHist.stack[_inkHist.at];
+        if (snap.length === cur.length && snap.every((r, i) => r === cur[i])) return false;
+        _inkHist.stack.length = _inkHist.at + 1;
+        _inkHist.stack.push(snap);
+        if (_inkHist.stack.length > INK_HIST_MAX) _inkHist.stack.shift();
+        _inkHist.at = _inkHist.stack.length - 1;
+        updateInkHistBtns(); return true;
+      }
+      // いまの段の線を、紙に出す
+      function applyInkHist() {
+        strokes.length = 0; _curStroke = null;
+        for (const r of _inkHist.stack[_inkHist.at]) { const s = { pts: r.pts.slice(), color: r.color, dash: r.dash }; _inkRec.set(s, r); strokes.push(s); }
+        hideDrawMenu();   // 右クリックの札が指している線の番号は、段を移ると別の線を指すので、札を閉じる
+        redrawInk(); updateInkHistBtns();
+      }
+      // 段にしていない変わりが残っていれば、先に段にする（戻るときは、その 1 段ぶん戻る。進むときは、その段が先頭になるので進まない）
+      function undoInk() { if (_inkDrawing || _inkGrab) return; commitInk(); if (_inkHist.at > 0) { _inkHist.at--; applyInkHist(); } }
+      function redoInk() { if (_inkDrawing || _inkGrab) return; if (commitInk()) return; if (_inkHist.at < _inkHist.stack.length - 1) { _inkHist.at++; applyInkHist(); } }
+      window._inkHist = () => ({ at: _inkHist.at, n: _inkHist.stack.length, max: INK_HIST_MAX });   // 検査の口（読むだけ。いまの段の番号・段の数・段の数の上限）
+
+      let shapeMode = 'none', _shapeDrawing = false;
+      let _sx = 0, _sy = 0, _cx = 0, _cy = 0;
+      let _shapeBoardMesh = null, _shapeBoardCanvas = null, _shapeBoardCtx = null;
+      window._shapeBoardTex = null;
+      window._shapeDirty = false;
+      const shapes = [];
+      let selIdx = -1, selDragging = false, selHandle = null, selOrigin = null, selSnap = null;
+
+      window._getDrawingToolActive = () => inkMode !== 'none' || shapeMode !== 'none';
+      // ページの受け手用：いま描いている・選んだ矢印の丸を引きずっている・線をつまんでいるか、と、その押しをこのモジュールが使ったか
+      window._drawBusy = () => _inkDrawing || _shapeDrawing || selDragging || !!_inkGrab;
+      window._drawHandled = (ev) => _handled.has(ev);
+      // 検査の口（読むだけ）：矢印の写し・紙の板・いまの道具
+      window._drawArrows = () => shapes.map(s => ({ ...s }));
+      window._drawBoards = () => ({ ink: _inkBoardMesh, shape: _shapeBoardMesh });
+      window._drawMode = () => ({ ink: inkMode, shape: shapeMode, sel: selIdx });
+
+      // 紙は drawCam() の子として画面を覆う。視界を覆う倍率（縦横比は保持）を毎フレーム合わせる
+      function _fitBoard(mesh, cam) {
+        let vw, vh;
+        if (cam.isOrthographicCamera) {
+          vh = (cam.top - cam.bottom) / cam.zoom;
+          vw = (cam.right - cam.left) / cam.zoom;
+        } else {
+          // 紙ごとの奥行きで合わせる（矢印の紙はペンの紙より少し奥。同じ奥行きで合わせると、矢印の紙が画面のはしを覆いきらない）
+          vh = 2 * Math.abs(mesh.position.z) * Math.tan(cam.fov * Math.PI / 360);
+          vw = vh * cam.aspect;
         }
+        const s = Math.max(vw / DB_W, vh / DB_H); // cover：歪ませずに必ず覆う
+        mesh.scale.set(s, s, 1);
       }
-      redrawShapes();
-      ev.preventDefault();
-    }
+      window._syncDrawingBoards = (cam) => {
+        if (!cam) return;
+        for (const m of [_inkBoardMesh, _shapeBoardMesh]) {
+          if (!m) continue;
+          if (m.parent !== cam) cam.add(m);
+          _fitBoard(m, cam);
+        }
+      };
 
-    function endSelectDrag(ev) {
-      if (!selectDragging) return;
-      selectDragging = false; selectDragHandle = null;
-      selectDragOrigin = null; selectDragShapeSnap = null;
-      controls.enabled = true;
-      try { renderer.domElement.releasePointerCapture(ev?.pointerId); } catch(e) {}
-    }
+      function _makeBoard(zOffset, order) {
+        const cvs = document.createElement('canvas');
+        cvs.width = 1024; cvs.height = 614;
+        const ctx = cvs.getContext('2d');
+        ctx.lineCap = ctx.lineJoin = 'round';
+        const tex = new THREE.CanvasTexture(cvs);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent:true, opacity:1, side:THREE.FrontSide, depthWrite:false, depthTest:false });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(DB_W, DB_H), mat);
+        mesh.position.set(0, 0, DB_Z + zOffset);
+        mesh.renderOrder = order;
+        const cam = drawCam();
+        cam.add(mesh);
+        _fitBoard(mesh, cam);
+        mesh.updateWorldMatrix(true, false);   // 作ったばかりの板に光線を当てる前に、位置の行列を計算する（CLAUDE.md §8-61）
+        return { cvs, ctx, tex, mesh };
+      }
 
-    document.getElementById('toolArrow').addEventListener('click', () => setShapeMode('arrow'));
-    document.getElementById('shapeDeleteSelected').addEventListener('click', () => {
-      const si = _getSelIdx();
-      if (si >= 0) {
-        _shapes().splice(si, 1);
-        _setSelIdx(-1);
+      function ensureInk() {
+        if (_inkBoardMesh) return;
+        const b = _makeBoard(0, 200);
+        _inkBoardCanvas = b.cvs; _inkBoardCtx = b.ctx; window._inkBoardTex = b.tex; _inkBoardMesh = b.mesh;
+      }
+      function ensureShape() {
+        if (_shapeBoardMesh) return;
+        const b = _makeBoard(-0.01, 201);
+        _shapeBoardCanvas = b.cvs; _shapeBoardCtx = b.ctx; window._shapeBoardTex = b.tex; _shapeBoardMesh = b.mesh;
+      }
+
+      function setInkMode(next) {
+        inkMode = inkMode === next ? 'none' : next;
+        if (inkMode !== 'none') { ensureInk(); shapeMode='none'; byId('toolArrow').classList.remove('active'); selIdx=-1; redrawShapes(); if(_shapeDrawing) endShapeDraw(); }
+        byId('toolPen').classList.toggle('active', inkMode==='pen');
+        byId('toolEraser').classList.toggle('active', inkMode==='eraser');
+        if (_inkDrawing) endInk();
+      }
+      function clearInk() {
+        strokes.length = 0; _curStroke = null;
+        redrawInk(); commitInk();   // 全消しも 1 段（↶ で戻せる）
+      }
+
+      function tryStartInk(ev) {
+        if (inkMode==='none') return false;
+        ensureInk();
+        if (!_inkBoardMesh) return false;
+        getNDC(ev); _dr.setFromCamera(_dm, drawCam());
+        const h = _dr.intersectObject(_inkBoardMesh, false);
+        if (!h.length || !h[0].uv) return false;
+        const xy = uv2xy(h[0].uv, _inkBoardCanvas);
+        _activeCtx=_inkBoardCtx; _activeMesh=_inkBoardMesh;
+        _lastX=xy.x; _lastY=xy.y; _inkDrawing=true; _inkKind=inkMode;
+        if (_inkKind==='pen') {
+          _curStroke = { pts: [], color: INK_COLORS[0].key, dash: false }; strokes.push(_curStroke); addInkPt(_lastX, _lastY);   // 新しく描く線は、いつも赤の実線
+          _activeCtx.globalCompositeOperation='source-over'; _activeCtx.strokeStyle=PEN_COLOR; _activeCtx.lineWidth=PEN_W;
+          _activeCtx.beginPath(); _activeCtx.moveTo(_lastX,_lastY); _activeCtx.lineTo(_lastX+0.01,_lastY+0.01); _activeCtx.stroke();
+        } else eraseAlong(_lastX, _lastY, _lastX, _lastY);
+        controls.enabled=false; try{dom.setPointerCapture(ev.pointerId);}catch(e){}
+        window._inkDirty=true; ev.preventDefault(); ev.stopPropagation(); return true;
+      }
+      function updateInk(ev) {
+        if (!_inkDrawing || !_activeMesh) return;
+        getNDC(ev); _dr.setFromCamera(_dm, drawCam());
+        const h = _dr.intersectObject(_activeMesh, false);
+        if (!h.length || !h[0].uv) return;
+        const xy = uv2xy(h[0].uv, _inkBoardCanvas);
+        if (_inkKind==='pen') {
+          if (!_curStroke) return;   // 描いているあいだに全消しされた
+          addInkPt(xy.x, xy.y);
+          _activeCtx.globalCompositeOperation='source-over'; _activeCtx.strokeStyle=PEN_COLOR; _activeCtx.lineWidth=PEN_W;
+          _activeCtx.beginPath(); _activeCtx.moveTo(_lastX,_lastY); _activeCtx.lineTo(xy.x,xy.y); _activeCtx.stroke();
+        } else eraseAlong(_lastX, _lastY, xy.x, xy.y);
+        _lastX=xy.x; _lastY=xy.y; window._inkDirty=true; ev.preventDefault();
+      }
+      // ペンと消しゴムは、もう一度ボタンを押すまで続けて使える（矢印は、1 回描くと外れる）
+      function endInk(ev) {
+        if (!_inkDrawing) return;
+        _inkDrawing=false; _curStroke=null; controls.enabled=true;
+        try{dom.releasePointerCapture(ev?.pointerId);}catch(e){}
+        commitInk();   // 1 筆・消しゴムのひとこすりを、1 段にする
+      }
+
+      // 線をつまんで動かす（ペン・消しゴム・矢印を選んでいないときの左ボタン。形のまま平行移動）。
+      // 押した知らせは視点を動かす部品（OrbitControls）より先に受け、controls.enabled を false にする（描くときと同じ）
+      function tryStartInkGrab(ev) {
+        if (inkMode !== 'none' || shapeMode !== 'none' || !strokes.length) return false;
+        const xy = inkXY(ev.clientX, ev.clientY); if (!xy) return false;
+        const k = inkAt(xy.x, xy.y); if (k < 0) return false;
+        const s = strokes[k];
+        _inkGrab = { s, x0: xy.x, y0: xy.y, pts0: s.pts.slice() };
+        controls.enabled = false; try { dom.setPointerCapture(ev.pointerId); } catch (e) {}
+        dom.style.cursor = 'grabbing';
+        ev.preventDefault(); ev.stopPropagation(); return true;
+      }
+      function updateInkGrab(ev) {
+        if (!_inkGrab) return;
+        if (strokes.indexOf(_inkGrab.s) < 0) { endInkGrab(ev); return; }   // 線が strokes に無いとき（つまんでいるあいだの全消し・右クリックの削除）は終える
+        const xy = inkXY(ev.clientX, ev.clientY); if (!xy) return;
+        const g = _inkGrab, dx = xy.x - g.x0, dy = xy.y - g.y0, p0 = g.pts0, p = g.s.pts;
+        for (let i = 0; i < p0.length; i += 2) { p[i] = p0[i] + dx; p[i + 1] = p0[i + 1] + dy; }
+        redrawInk(); ev.preventDefault();
+      }
+      function endInkGrab(ev) {
+        if (!_inkGrab) return;
+        _inkGrab = null; controls.enabled = true;
+        try { dom.releasePointerCapture(ev?.pointerId); } catch (e) {}
+        dom.style.cursor = '';
+        commitInk();   // つまんで動かした線を、1 段にする（動かさずに離したときは、段にならない）
+      }
+      // つまんで動かしている線を、つまむ前の所へ戻して終える（Esc。描いている矢印の取りやめと同じく、指を離すまで視点は動かない）
+      function cancelInkGrab() {
+        if (!_inkGrab) return;
+        const g = _inkGrab; _inkGrab = null; controls.enabled = true;
+        if (strokes.indexOf(g.s) >= 0) { g.s.pts = g.pts0; redrawInk(); }
+        dom.style.cursor = '';
+      }
+
+      // 矢印は、一色の線で描く（黒い輪郭は付けない。本人 2026-12-30「…矢印の輪郭を覆っている黒色を無くして一色の矢印にしてほしいです」：板の塊 585）。
+      // 線の太さ ARROW_W は、慣性力のページの、全画面の車内カメラで見た球の紐と同じくらい（紙の 9 画素。本人 2026-12-30「まだ細いです。全画面で車内カメラにしたときに球をつるしている紐と同じぐらいの太さが欲しいです。」：板の塊 588。
+      // 本人の写真で、紐は、紙の 3 画素の矢印の線の 2.92 倍の太さ。ペンの線の太さは変えない）。
+      // css は線の色、dash は点線か。点線にするのは軸だけで、矢じりの 2 本はいつも実線（短い矢じりが、刻みで欠けないように）。
+      // 点線の軸は、先から根もとへ向けて刻む（先のひと刻みが、いつも矢じりにつながるように）。刻みと切れ目の長さは、軸の長さに合わせて少しだけ伸び縮みさせ、
+      // 根もとも刻み（色のある所）で終わるようにする（根もとに、刻みの切れはしの小さな点が残らないように）。刻みの数は 2 つ以上（点線にした矢印には、切れ目が 1 つはできる）。
+      // 見える刻みと切れ目の長さは、線の太さに合わせる（刻みは太さの 3.5 倍・切れ目は 2 倍：ARROW_DASH_SEEN。ペンの点線の INK_DASH_SEEN より短くはしない。丸い線の端のぶんは、矢印の線の太さで引いて足す）
+      // 矢じりの長さは軸の 1 割で、線の太さの 4 倍（ARROW_HEAD_MIN）から 8 倍（ARROW_HEAD_MAX）まで（太い線で、矢じりの「く」の字の内側が詰まらないように）
+      const ARROW_W = 9, ARROW_HEAD_MIN = 4 * ARROW_W, ARROW_HEAD_MAX = 8 * ARROW_W;
+      const ARROW_DASH_SEEN = [Math.max(INK_DASH_SEEN[0], 3.5 * ARROW_W), Math.max(INK_DASH_SEEN[1], 2 * ARROW_W)];
+      function drawArrow(ctx, x1, y1, x2, y2, css = PEN_COLOR, dash = false) {
+        const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy);
+        if (len<2) return;
+        const ang=Math.atan2(dy,dx), hw=Math.max(ARROW_HEAD_MIN,Math.min(ARROW_HEAD_MAX,len*0.10)), ha=Math.PI/8;
+        ctx.globalCompositeOperation='source-over'; ctx.strokeStyle=css; ctx.lineWidth=ARROW_W; ctx.lineCap='round'; ctx.lineJoin='round';
+        let pat = [];
+        if (dash) { const d = ARROW_DASH_SEEN[0] - ARROW_W, g = ARROW_DASH_SEEN[1] + ARROW_W, n = Math.max(1, Math.round((len - d) / (d + g))), k = len / (n * (d + g) + d); pat = [d * k, g * k]; }
+        ctx.setLineDash(pat);
+        ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x1,y1); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x2-hw*Math.cos(ang-ha),y2-hw*Math.sin(ang-ha)); ctx.lineTo(x2,y2); ctx.lineTo(x2-hw*Math.cos(ang+ha),y2-hw*Math.sin(ang+ha)); ctx.stroke();
+      }
+      function drawHandle(ctx, x, y, isMid=false) {
+        ctx.save(); ctx.fillStyle=isMid?'#88ccff':'#ffffff'; ctx.strokeStyle='#4499ff'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      function drawShape(ctx, s, sel) {
+        ctx.globalCompositeOperation='source-over';
+        if (s.type==='arrow') { drawArrow(ctx,s.x1,s.y1,s.x2,s.y2,inkCss(s),!!s.dash);
+          if (sel) { drawHandle(ctx,s.x1,s.y1); drawHandle(ctx,s.x2,s.y2); drawHandle(ctx,(s.x1+s.x2)/2,(s.y1+s.y2)/2,true); } }
+      }
+      function redrawShapes() {
+        if (!_shapeBoardCtx) return;
+        _shapeBoardCtx.clearRect(0,0,_shapeBoardCanvas.width,_shapeBoardCanvas.height);
+        shapes.forEach((s,i)=>drawShape(_shapeBoardCtx,s,i===selIdx));
+        window._shapeDirty=true;
+      }
+
+      function setShapeMode(next) {
+        shapeMode = shapeMode===next?'none':next;
+        if (shapeMode!=='none') { ensureShape(); selIdx=-1; redrawShapes(); inkMode='none'; byId('toolPen').classList.remove('active'); byId('toolEraser').classList.remove('active'); if(_inkDrawing)endInk(); }
+        byId('toolArrow').classList.toggle('active', shapeMode==='arrow');
+        // 描いている途中に「矢印」を外したら（キーで押し直したときなど）、その矢印は取りやめる（Esc と同じ）
+        if (shapeMode==='none') cancelShapeDraw();
+      }
+      function tryStartShape(ev) {
+        if (shapeMode==='none') return false;
+        ensureShape(); if(!_shapeBoardMesh) return false;
+        getNDC(ev); _dr.setFromCamera(_dm, drawCam());
+        const h=_dr.intersectObject(_shapeBoardMesh,false);
+        if (!h.length||!h[0].uv) return false;
+        const xy=uv2xy(h[0].uv,_shapeBoardCanvas);
+        _sx=xy.x; _sy=xy.y; _cx=xy.x; _cy=xy.y; _shapeDrawing=true;
+        controls.enabled=false; try{dom.setPointerCapture(ev.pointerId);}catch(e){}
+        ev.preventDefault(); ev.stopPropagation(); return true;
+      }
+      function updateShape(ev) {
+        if (!_shapeDrawing||!_shapeBoardMesh) return;
+        getNDC(ev); _dr.setFromCamera(_dm,drawCam());
+        const h=_dr.intersectObject(_shapeBoardMesh,false);
+        if (!h.length||!h[0].uv) return;
+        const xy=uv2xy(h[0].uv,_shapeBoardCanvas);
+        _cx=xy.x; _cy=xy.y;
+        _shapeBoardCtx.clearRect(0,0,_shapeBoardCanvas.width,_shapeBoardCanvas.height);
+        shapes.forEach((s,i)=>drawShape(_shapeBoardCtx,s,i===selIdx));
+        drawArrow(_shapeBoardCtx,_sx,_sy,_cx,_cy);
+        window._shapeDirty=true; ev.preventDefault();
+      }
+      function endShapeDraw(ev) {
+        if (!_shapeDrawing) return;
+        _shapeDrawing=false; controls.enabled=true;
+        try{dom.releasePointerCapture(ev?.pointerId);}catch(e){}
+        // 新しく描く矢印は、いつも赤の実線（ペンの線と同じ。色と点線は、矢印の上の右クリックの札で変える）
+        if (Math.hypot(_cx-_sx,_cy-_sy)>=4) shapes.push({type:'arrow',x1:_sx,y1:_sy,x2:_cx,y2:_cy,color:INK_COLORS[0].key,dash:false});
+        redrawShapes(); shapeMode='none'; byId('toolArrow').classList.remove('active');
+      }
+      // 描いている途中の矢印を取りやめる（Esc）。指を離すまで視点は動かない（押したときに OrbitControls へ知らせを渡していないので、controls.enabled を戻しても動き始めない）
+      function cancelShapeDraw() {
+        if (!_shapeDrawing) return;
+        _shapeDrawing=false; controls.enabled=true;
         redrawShapes();
       }
-    });
-    document.getElementById('shapeClear').addEventListener('click', () => {
-      _shapes().length = 0;
-      _setSelIdx(-1);
-      if (_sb().ctx) redrawShapes();
-    });
-    window.addEventListener('keydown', (ev) => {
-      const tag = document.activeElement?.tagName;
-      if (_getSelIdx() >= 0 && (ev.key === 'Delete' || ev.key === 'Backspace')
-          && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        _shapes().splice(_getSelIdx(), 1);
-        _setSelIdx(-1);
-        redrawShapes();
-        ev.preventDefault();
-      }
-    });
 
-    // ===== ポインターイベント =====
-    renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) {
-        tryStartShapeDraw(e) || tryStartSelectDrag(e) || tryStartGraphInk(e);
+      function hitShape(s,cx,cy){ return s.type==='arrow'&&distSeg(cx,cy,s.x1,s.y1,s.x2,s.y2)<12; }
+      function hitHandles(s,cx,cy){ if(s.type==='arrow'){ if(Math.hypot(cx-s.x1,cy-s.y1)<8)return'start'; if(Math.hypot(cx-s.x2,cy-s.y2)<8)return'end'; if(Math.hypot(cx-(s.x1+s.x2)/2,cy-(s.y1+s.y2)/2)<8)return'mid'; } return null; }
+
+      // 右クリックの札用：画面の所にある矢印の添字を返す（無ければ -1）
+      window._hitArrowAt = (clientX, clientY) => {
+        if (!_shapeBoardMesh || !shapes.length) return -1;
+        getNDC({ clientX, clientY }); _dr.setFromCamera(_dm, drawCam());
+        const h = _dr.intersectObject(_shapeBoardMesh, false);
+        if (!h.length || !h[0].uv) return -1;
+        const {x:cx, y:cy} = uv2xy(h[0].uv, _shapeBoardCanvas);
+        for (let i=shapes.length-1; i>=0; i--) if (hitShape(shapes[i],cx,cy)) return i;
+        return -1;
+      };
+      window._deleteArrowAt = (i) => {
+        if (i < 0 || i >= shapes.length) return;
+        shapes.splice(i, 1);
+        if (selIdx === i) selIdx = -1; else if (selIdx > i) selIdx--;
+        redrawShapes();
+      };
+      // 右クリックの札が、矢印の色と点線を読む・変える口（ペンの線の _inkStyleAt・_setInkStyleAt と同じ形）。
+      // i 番めの矢印が無ければ null・false。色の表に無い key は受けない。変えたら紙を描き直す
+      window._arrowStyleAt = (i) => (i >= 0 && i < shapes.length) ? { color: shapes[i].color, dash: !!shapes[i].dash } : null;
+      window._setArrowStyleAt = (i, st) => {
+        if (i < 0 || i >= shapes.length || !st) return false;
+        if (st.color !== undefined && !INK_COLORS.some(c => c.key === st.color)) return false;
+        const s = shapes[i];
+        if (st.color !== undefined) s.color = st.color;
+        if (st.dash !== undefined) s.dash = !!st.dash;
+        redrawShapes(); return true;
+      };
+
+      function tryStartSel(ev) {
+        if (shapeMode!=='none'||inkMode!=='none') return false;
+        if (!_shapeBoardMesh) return false;
+        getNDC(ev); _dr.setFromCamera(_dm,drawCam());
+        const h=_dr.intersectObject(_shapeBoardMesh,false);
+        if (!h.length||!h[0].uv) return false;
+        const {x:cx,y:cy}=uv2xy(h[0].uv,_shapeBoardCanvas);
+        if (selIdx>=0) { const hh=hitHandles(shapes[selIdx],cx,cy); if(hh){ selHandle=hh; selOrigin={x:cx,y:cy}; selSnap={...shapes[selIdx]}; selDragging=true; controls.enabled=false; try{dom.setPointerCapture(ev.pointerId);}catch(e){} ev.preventDefault(); ev.stopPropagation(); return true; } }
+        for (let i=shapes.length-1;i>=0;i--) { if(hitShape(shapes[i],cx,cy)){ selIdx=i; selDragging=false; redrawShapes(); ev.preventDefault(); ev.stopPropagation(); return true; } }
+        if (selIdx>=0) { selIdx=-1; redrawShapes(); }
+        return false;
       }
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (shapeDrawing) { updateShapeDraw(e); return; }
-      if (selectDragging) { updateSelectDrag(e); return; }
-      if (inkDrawing) { updateGraphInk(e); return; }
-    });
-    window.addEventListener('pointerup', (e) => {
-      if (e.button === 0) { endShapeDraw(e); endSelectDrag(e); endGraphInk(e); }
-    });
-    window.addEventListener('pointercancel', (e) => { endShapeDraw(e); endSelectDrag(e); endGraphInk(e); });
+      function updateSel(ev) {
+        if (!selDragging||selIdx<0) return;
+        if (!_shapeBoardMesh) return;
+        getNDC(ev); _dr.setFromCamera(_dm,drawCam());
+        const h=_dr.intersectObject(_shapeBoardMesh,false);
+        if (!h.length||!h[0].uv) return;
+        const {x,y}=uv2xy(h[0].uv,_shapeBoardCanvas);
+        const s=shapes[selIdx];
+        if (s.type==='arrow') {
+          if (selHandle==='start'){s.x1=x;s.y1=y;}
+          else if(selHandle==='end'){s.x2=x;s.y2=y;}
+          else if(selHandle==='mid'&&selOrigin&&selSnap){const dx=x-selOrigin.x,dy=y-selOrigin.y;s.x1=selSnap.x1+dx;s.y1=selSnap.y1+dy;s.x2=selSnap.x2+dx;s.y2=selSnap.y2+dy;}
+        }
+        redrawShapes(); ev.preventDefault();
+      }
+      function endSel(ev) {
+        if (!selDragging) return;
+        selDragging=false; selHandle=null; selOrigin=null; selSnap=null; controls.enabled=true;
+        try{dom.releasePointerCapture(ev?.pointerId);}catch(e){}
+      }
+
+      // ----- 右クリックの札（描いた矢印・ペンの線を消す。色と実線・点線も選ぶ）-----
+      // 線か矢印の上の右クリックの札に、色の丸（INK_COLORS の順）と「実線」「点線」を出し、押すとその 1 筆（その矢印）をすぐ変える。札は外を押すまで開いたまま（色と線の種類を続けて選べるように）。
+      // 矢印が線の上に重なっているときは、矢印の札を出す。右ボタンを押したまま動かしたとき（視点の平行移動など）は、札を出さない
+      const _menuEl = byId('particleContextMenu'), _styleRows = byId('inkStyleRows');
+      let _rDown = null, ctxArrowTarget = -1, ctxInkTarget = -1;
+      function hideDrawMenu() { _menuEl.style.display = 'none'; ctxArrowTarget = -1; ctxInkTarget = -1; }
+      function placeMenuInWindow(el, cx, cy) {
+        el.style.display = 'block';
+        const M = 6, w = el.offsetWidth, h = el.offsetHeight;
+        const x = cx + w > window.innerWidth - M ? cx - w : cx;
+        const y = cy + h > window.innerHeight - M ? cy - h : cy;
+        el.style.left = Math.max(M, Math.min(x, window.innerWidth - w - M)) + 'px';
+        el.style.top = Math.max(M, Math.min(y, window.innerHeight - h - M)) + 'px';
+      }
+      const _inkSwatches = INK_COLORS.map(c => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'inkSwatch'; b.dataset.color = c.key; b.style.background = c.css;
+        b.title = c.name; b.setAttribute('aria-label', '線の色：' + c.name); b.setAttribute('aria-pressed', 'false');
+        byId('inkColorRow').appendChild(b);
+        return b;
+      });
+      // 札が指している矢印か線の、いまの色と点線（どちらも指していなければ null）
+      function menuStyle() { return ctxArrowTarget >= 0 ? window._arrowStyleAt(ctxArrowTarget) : window._inkStyleAt(ctxInkTarget); }
+      function markInkStyle() {   // 札の印を、札が指している線か矢印のいまの色と点線に合わせる（「実線」「点線」の見本の線も、その色で描く）
+        const st = menuStyle();
+        if (!st) return;
+        for (const b of _inkSwatches) { const on = b.dataset.color === st.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+        for (const [id, on] of [['inkSolidBtn', !st.dash], ['inkDashBtn', !!st.dash]]) { byId(id).classList.toggle('on', on); byId(id).setAttribute('aria-pressed', String(on)); }
+        const css = (INK_COLORS.find(c => c.key === st.color) || INK_COLORS[0]).css;
+        _styleRows.querySelectorAll('.inkLineBtn line').forEach(l => l.setAttribute('stroke', css));
+      }
+      function setInkStyleFromMenu(st) {
+        if (ctxArrowTarget >= 0) window._setArrowStyleAt(ctxArrowTarget, st);
+        else if (ctxInkTarget >= 0) window._setInkStyleAt(ctxInkTarget, st);
+        else return;
+        markInkStyle();
+      }
+      for (const b of _inkSwatches) b.addEventListener('click', () => setInkStyleFromMenu({ color: b.dataset.color }));
+      byId('inkSolidBtn').addEventListener('click', () => setInkStyleFromMenu({ dash: false }));
+      byId('inkDashBtn').addEventListener('click', () => setInkStyleFromMenu({ dash: true }));
+      dom.addEventListener('pointerdown', e => { if (e.button === 2) _rDown = { x: e.clientX, y: e.clientY }; }, true);
+      dom.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const rd = _rDown; _rDown = null;
+        if (rd && (e.clientX - rd.x) ** 2 + (e.clientY - rd.y) ** 2 > 25) { hideDrawMenu(); return; }
+        const ai = window._hitArrowAt(e.clientX, e.clientY);
+        if (ai >= 0) { hideDrawMenu(); ctxArrowTarget = ai; _styleRows.style.display = 'block'; markInkStyle(); placeMenuInWindow(_menuEl, e.clientX, e.clientY); return; }
+        const ii = window._hitInkAt(e.clientX, e.clientY);
+        if (ii >= 0) { hideDrawMenu(); ctxInkTarget = ii; _styleRows.style.display = 'block'; markInkStyle(); placeMenuInWindow(_menuEl, e.clientX, e.clientY); return; }
+        hideDrawMenu();
+      });
+      byId('particleDeleteBtn').addEventListener('click', () => {
+        if (ctxArrowTarget >= 0) window._deleteArrowAt(ctxArrowTarget); else if (ctxInkTarget >= 0) window._deleteInkAt(ctxInkTarget);
+        hideDrawMenu();
+      });
+      window.addEventListener('pointerdown', e => { if (_menuEl.style.display !== 'none' && !_menuEl.contains(e.target)) hideDrawMenu(); }, true);
+      window.addEventListener('wheel', () => hideDrawMenu(), { passive: true });
+      // 道具を選んでいないとき、線の上では、つまめる手の形にする
+      dom.addEventListener('pointermove', e => {
+        if (e.buttons || _inkGrab || inkMode !== 'none' || shapeMode !== 'none') return;
+        dom.style.cursor = window._hitInkAt(e.clientX, e.clientY) >= 0 ? 'grab' : '';
+      });
+
+      byId('toolPen').addEventListener('click', ()=>setInkMode('pen'));
+      byId('toolEraser').addEventListener('click', ()=>setInkMode('eraser'));
+      byId('inkClear').addEventListener('click', clearInk);
+      byId('inkUndo').addEventListener('click', undoInk);
+      byId('inkRedo').addEventListener('click', redoInk);
+      byId('toolArrow').addEventListener('click', ()=>setShapeMode('arrow'));
+      byId('shapeClear').addEventListener('click', ()=>{ shapes.length=0;selIdx=-1;if(_shapeBoardCtx)redrawShapes(); });
+
+      // 2 本目の指（isPrimary でない押し）では描き始めない。
+      // 押した知らせは、視点を動かす部品（OrbitControls）より先に受ける（capture。描き始めるときは controls.enabled を先に false にし、知らせも止める）
+      dom.addEventListener('pointerdown', e=>{ if(e.button===0&&(e.isPrimary||(e.pointerType!=='touch'&&e.pointerType!=='pen'))) { if (tryStartShape(e)||tryStartSel(e)||tryStartInkGrab(e)||tryStartInk(e)) _handled.add(e); } }, { capture: true });
+      window.addEventListener('pointermove', e=>{ if(_shapeDrawing){updateShape(e);return;} if(selDragging){updateSel(e);return;} if(_inkGrab){updateInkGrab(e);return;} if(_inkDrawing){updateInk(e);return;} });
+      // 描くのを終えるのは、左ボタンが離れていると分かったとき。線をつまんで動かすのも同じ
+      window.addEventListener('pointerup',     e=>{ if(!(e.buttons & 1)){endShapeDraw(e);endSel(e);endInkGrab(e);endInk(e);} });
+      window.addEventListener('pointercancel', e=>{ endShapeDraw(e);endSel(e);endInkGrab(e);endInk(e); });
+      window.addEventListener('keydown', e=>{
+        // 字を打つ所（数の欄など）に目印があるあいだは、Delete・Backspace と Ctrl+Z・Ctrl+Y を、その欄のキーとして残す
+        const ae=document.activeElement, tag=ae?.tagName, typing=tag==='TEXTAREA'||!!ae?.isContentEditable||(tag==='INPUT'&&!/^(range|checkbox|radio|button|submit|reset|color|file)$/i.test(ae.type||''));
+        // Ctrl+Z・Ctrl+Y（Ctrl+Shift+Z）：ペンの線を、ひとつ前へ・ひとつ後へ。Ctrl と組み合わせたほかのキーは横取りしない
+        if ((e.ctrlKey||e.metaKey)&&!e.altKey) {
+          const k=(e.key||'').toLowerCase();
+          if (!typing&&k==='z'&&!e.shiftKey) { e.preventDefault(); undoInk(); return; }
+          if (!typing&&(k==='y'||(k==='z'&&e.shiftKey))) { e.preventDefault(); redoInk(); return; }
+        }
+        if(selIdx>=0&&(e.key==='Delete'||e.key==='Backspace')&&!typing){
+          shapes.splice(selIdx,1);selIdx=-1;redrawShapes();e.preventDefault();hideDrawMenu();
+        }
+        if (e.key==='Escape') { cancelShapeDraw(); cancelInkGrab(); if(inkMode!=='none') setInkMode(inkMode); if(shapeMode!=='none') setShapeMode(shapeMode); if(selIdx>=0){selIdx=-1;redrawShapes();} }
+      });
+    })();
 
     // ===== 道具箱の開閉 =====
     (function setupToolboxToggle(){
@@ -1558,13 +1473,6 @@
       _frontWorld.copy(DISK_CAM_FRONT_LOCAL).applyQuaternion(rotatingGroup.quaternion);
     }
 
-    // デフォルトボード（カメラ子）の表示切替
-    function _syncDefaultBoards() {
-      const show = !diskCamActive && !extCamActive && !topCamActive;
-      if (inkBoardMesh)   inkBoardMesh.visible   = show;
-      if (shapeBoardMesh) shapeBoardMesh.visible  = show;
-    }
-
     function setDiskCam(active) {
       diskCamActive = active;
       document.getElementById('toolDiskCam').classList.toggle('active', active);
@@ -1583,7 +1491,6 @@
         controls.enablePan    = true;
         controls.update();
       }
-      _syncDefaultBoards();
     }
 
     document.getElementById('toolDiskCam').addEventListener('click', () => {
@@ -1614,7 +1521,6 @@
         controls.enablePan    = true;
         controls.update();
       }
-      _syncDefaultBoards();
     }
 
     document.getElementById('toolExtCam').addEventListener('click', () => {
@@ -1647,7 +1553,6 @@
         controls.enableZoom   = true;
         controls.update();
       }
-      _syncDefaultBoards();
     }
 
     document.getElementById('toolTopCam').addEventListener('click', () => {
@@ -1749,11 +1654,11 @@
         controls.target.copy(_eyeWorld.clone().addScaledVector(_frontWorld, 8));
       }
 
-      // テクスチャ更新（pointermoveのたびではなく1フレーム1回）
-      if (inkDirty)   { if (activeIBTexture)   activeIBTexture.needsUpdate   = true; inkDirty   = false; }
-      if (shapeDirty) { const sb = _sb(); if (sb.texture) sb.texture.needsUpdate = true; shapeDirty = false; }
-
       controls.update();
+      // 描く道具の紙（画面に貼った紙）：描き足した分を 1 コマに 1 回だけ送り、紙の大きさをいまの画面に合わせる
+      if (window._inkDirty && window._inkBoardTex) { window._inkBoardTex.needsUpdate = true; window._inkDirty = false; }
+      if (window._shapeDirty && window._shapeBoardTex) { window._shapeBoardTex.needsUpdate = true; window._shapeDirty = false; }
+      window._syncDrawingBoards?.(camera);
       renderer.render(scene, camera);
     }
     // 球（ばね）・観測者（外）・観測者（盤上）を出す（いつも出しておく。道具箱に、出し入れのボタンは無い）
